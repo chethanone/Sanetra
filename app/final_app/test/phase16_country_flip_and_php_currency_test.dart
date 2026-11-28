@@ -392,5 +392,133 @@ void main() {
         contains('Karaang kwarta nga dili na magamit'),
       );
     });
+
+    test('Polymer banknotes are classified as banknotes (not coins) and safety-evaluated correctly', () {
+      final poly1000 = CurrencyDetection(
+        classId: 209,
+        denomination: 'PHP_POLYMER_1000',
+        value: 1000,
+        confidence: 0.95,
+        classMargin: 0.90,
+        x1: 50,
+        y1: 100,
+        x2: 350,
+        y2: 236, // aspect ratio = (300 / 136) = ~2.2:1 (wide banknote)
+        type: 'banknote',
+      );
+
+      // Verify detection correctly reports isCoin = false despite classId = 209 (> 6)
+      expect(poly1000.isCoin, isFalse);
+
+      final eval = CurrencySafetyEvaluator.evaluate([poly1000]);
+      expect(eval.status, AnnouncementSafetyStatus.confirmedSingle);
+      expect(eval.reasons.contains('COIN_EXTREME_ASPECT'), isFalse);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, 'Usa ka usa ka libo ka piso nga polymer nga papel.');
+    });
+
+    test('Mixed multiple currencies (Paper note + Polymer note + Coins) announce and total correctly in Bisaya', () {
+      final mixedDetections = [
+        CurrencyDetection(
+          classId: 204,
+          denomination: 'PHP_PAPER_500',
+          value: 500,
+          confidence: 0.96,
+          classMargin: 0.91,
+          x1: 20,
+          y1: 30,
+          x2: 240,
+          y2: 130,
+          type: 'banknote',
+        ),
+        CurrencyDetection(
+          classId: 207,
+          denomination: 'PHP_POLYMER_100',
+          value: 100,
+          confidence: 0.94,
+          classMargin: 0.89,
+          x1: 20,
+          y1: 150,
+          x2: 240,
+          y2: 250,
+          type: 'banknote',
+        ),
+        CurrencyDetection(
+          classId: 103,
+          denomination: 'PHP_COIN_20_PISO',
+          value: 20,
+          confidence: 0.92,
+          classMargin: 0.85,
+          x1: 260,
+          y1: 50,
+          x2: 340,
+          y2: 130,
+          type: 'coin',
+        ),
+        CurrencyDetection(
+          classId: 101,
+          denomination: 'PHP_COIN_5_PISO',
+          value: 5,
+          confidence: 0.90,
+          classMargin: 0.83,
+          x1: 260,
+          y1: 150,
+          x2: 330,
+          y2: 220,
+          type: 'coin',
+        ),
+      ];
+
+      // Total: 500 + 100 + 20 + 5 = 625 pesos
+      final eval = CurrencySafetyEvaluator.evaluate(mixedDetections);
+      expect(eval.status, AnnouncementSafetyStatus.confirmedMultiple);
+      expect(eval.isTotalConfirmed, isTrue);
+      expect(eval.confirmedTotalRupees, 625);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, contains('lima ka gatos ka piso nga papel'));
+      expect(spoken, contains('polymer nga papel'));
+      expect(spoken, contains('kawhaan ka piso nga sensilyo'));
+      expect(spoken, contains('lima ka piso nga sensilyo'));
+      expect(spoken, contains('Kinatibuk-an, unom ka gatos ug kawhaan ug lima ka piso.'));
+    });
+
+    test('Overlapping conflicting Philippine notes trigger exact same safety warning as Indian notes', () {
+      final overlapping = [
+        CurrencyDetection(
+          classId: 204,
+          denomination: 'PHP_PAPER_500',
+          value: 500,
+          confidence: 0.88,
+          x1: 100,
+          y1: 100,
+          x2: 300,
+          y2: 200,
+          type: 'banknote',
+        ),
+        CurrencyDetection(
+          classId: 205,
+          denomination: 'PHP_PAPER_1000',
+          value: 1000,
+          confidence: 0.85,
+          x1: 110,
+          y1: 105,
+          x2: 310,
+          y2: 205, // Almost 90% overlap with conflicting class
+          type: 'banknote',
+        ),
+      ];
+
+      final eval = CurrencySafetyEvaluator.evaluate(overlapping);
+      expect(eval.status, AnnouncementSafetyStatus.conflictingOrUncertain);
+      expect(eval.isTotalConfirmed, isFalse);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(
+        spoken,
+        'Dili klaro o nagpatong ang mga kwarta. Palihug ibulag kini ug sulayi pag-usab.',
+      );
+    });
   });
 }

@@ -504,7 +504,7 @@ class CurrencyDetector(
 
                 @Suppress("UNCHECKED_CAST")
                 val rawCoinOutput = coinResults[0].value as Array<Array<FloatArray>>
-                coinDetections = if (isCandidateMode && countryCode == "IN") {
+                coinDetections = if (isCandidateMode) {
                     decodeAndNmsCandidate(
                         rawOutput = rawCoinOutput[0],
                         numClasses = activeCoinClasses.size,
@@ -529,7 +529,7 @@ class CurrencyDetector(
                 @Suppress("UNCHECKED_CAST")
                 val rawNoteOutput = noteResults[0].value as Array<Array<FloatArray>>
                 val tDecode = System.nanoTime()
-                rawNoteDetections = if (isCandidateMode && countryCode == "IN") {
+                rawNoteDetections = if (isCandidateMode) {
                     decodeAndNmsCandidate(
                         rawOutput = rawNoteOutput[0],
                         numClasses = activeBanknoteClasses.size,

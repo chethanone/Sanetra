@@ -85,7 +85,13 @@ class CurrencyDetection {
   double get area => width * height;
   double get centerX => (x1 + x2) / 2.0;
   double get centerY => (y1 + y2) / 2.0;
-  bool get isCoin => type == 'coin' || denomination.contains('COIN') || classId >= 6;
+  bool get isCoin {
+    if (type == 'banknote') return false;
+    if (type == 'coin') return true;
+    if (denomination.contains('COIN') || denomination.contains('SENTIMO')) return true;
+    if (denomination.startsWith('INR_') && classId >= 6) return true;
+    return false;
+  }
   bool get isConfirmed => confirmationState == DetectionConfirmationState.confirmed;
   bool get isTentative => confirmationState == DetectionConfirmationState.tentative;
   bool get isConflicting => confirmationState == DetectionConfirmationState.conflicting;

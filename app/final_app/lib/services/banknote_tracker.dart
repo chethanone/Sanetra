@@ -76,7 +76,13 @@ class TrackedBanknote {
     }
   }
 
-  bool get isCoin => type == 'coin' || denomination.contains('COIN') || classId >= 6;
+  bool get isCoin {
+    if (type == 'banknote') return false;
+    if (type == 'coin') return true;
+    if (denomination.contains('COIN') || denomination.contains('SENTIMO')) return true;
+    if (denomination.startsWith('INR_') && classId >= 6) return true;
+    return false;
+  }
   double get width => math.max(0.0, x2 - x1);
   double get height => math.max(0.0, y2 - y1);
   double get area => width * height;
