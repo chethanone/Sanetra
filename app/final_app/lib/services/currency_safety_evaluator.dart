@@ -225,10 +225,15 @@ class CurrencySafetyEvaluator {
       final bool isSuppressed12Conflict = ((d.denomination == 'INR_1_COIN' && d.suppressedConflictClassName == 'INR_2_COIN') ||
           (d.denomination == 'INR_2_COIN' && d.suppressedConflictClassName == 'INR_1_COIN')) &&
           (d.confidence >= 0.45 && d.classMargin >= 0.12);
+      final bool isSuppressedPhpCoinConflict = (d.denomination.startsWith('PHP_COIN_') &&
+          d.suppressedConflictClassName.startsWith('PHP_COIN_') &&
+          d.confidence >= 0.85 &&
+          d.classMargin >= 0.45);
       final bool hasSuppressedConflict =
           d.suppressedConflictConfidence >= CurrencyModelService.candidateMaxSuppressedConflict &&
           !isSuppressed25Conflict &&
-          !isSuppressed12Conflict;
+          !isSuppressed12Conflict &&
+          !isSuppressedPhpCoinConflict;
 
       final double areaFrac = frameArea > 0.0 ? d.area / frameArea : 1.0;
       final double coinAspect = (d.isCoin && d.width > 0.0 && d.height > 0.0)
@@ -531,7 +536,9 @@ class CurrencySafetyEvaluator {
     });
 
     final prefix = includeConfirmedPrefix ? 'Confirmed total' : 'Total';
-    return '${parts.join(', ')}. $prefix, $total Rupees';
+    final isPhp = detections.any((d) => d.denomination.startsWith('PHP_'));
+    final unitName = isPhp ? 'Pesos' : 'Rupees';
+    return '${parts.join(', ')}. $prefix, $total $unitName';
   }
 }
 

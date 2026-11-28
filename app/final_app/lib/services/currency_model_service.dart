@@ -353,7 +353,7 @@ class CurrencyModelService {
 
     try {
       final bool isPhilippines = targetCountry == 'PH';
-      final bool candidate = isPhilippines ? false : (forceProductionBaseline ? false : (useCandidate ?? isCandidateBuild));
+      final bool candidate = forceProductionBaseline ? false : (useCandidate ?? isCandidateBuild);
       final String coinAsset = isPhilippines
           ? 'assets/models/currency/philippines/philippine_coin_yolov8n.onnx'
           : (candidate

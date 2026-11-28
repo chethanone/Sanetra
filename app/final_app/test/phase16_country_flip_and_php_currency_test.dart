@@ -520,5 +520,122 @@ void main() {
         'Dili klaro o nagpatong ang mga kwarta. Palihug ibulag kini ug sulayi pag-usab.',
       );
     });
+
+    test('Partially held note with occluded edge or low confidence evaluates as tentative to prevent misclassification', () {
+      // Partially held note (low confidence / fingers occluding part of note)
+      final partialNote = CurrencyDetection(
+        classId: 204,
+        denomination: 'PHP_PAPER_500',
+        value: 500,
+        confidence: 0.40, // Below confirmation threshold of 0.45
+        classMargin: 0.08, // Narrow margin
+        x1: 100,
+        y1: 100,
+        x2: 250,
+        y2: 200,
+        type: 'banknote',
+        uncertaintyReasons: const ['TRUNCATED_OR_OCCLUDED_NOTE', 'LOW_CONFIDENCE', 'NARROW_CLASS_MARGIN'],
+        confirmationState: DetectionConfirmationState.tentative,
+      );
+
+      final eval = CurrencySafetyEvaluator.evaluate([partialNote]);
+      expect(eval.status, AnnouncementSafetyStatus.tentativeSingle);
+      expect(eval.isTotalConfirmed, isFalse);
+      expect(eval.reasons, contains('LOW_CONFIDENCE'));
+      expect(eval.reasons, contains('NARROW_CLASS_MARGIN'));
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, contains('Posibleng usa ka lima ka gatos ka piso nga papel, apan dili pa kumpirmado'));
+      expect(spoken, contains('sulayi pag-usab'));
+    });
+
+    test('Far-away coin and banknote with small box area evaluates safely', () {
+      // Far away small coin (small box area, tentative)
+      final farCoin = CurrencyDetection(
+        classId: 301,
+        denomination: 'PHP_COIN_5_PISO',
+        value: 5,
+        confidence: 0.50, // Below coin confirm threshold of 0.60
+        classMargin: 0.10,
+        x1: 100,
+        y1: 100,
+        x2: 110,
+        y2: 110, // Small 10x10 area
+        type: 'coin',
+        confirmationState: DetectionConfirmationState.tentative,
+      );
+
+      final eval = CurrencySafetyEvaluator.evaluate([farCoin], imageWidth: 1000, imageHeight: 1000);
+      expect(eval.status, AnnouncementSafetyStatus.tentativeSingle);
+      expect(eval.isTotalConfirmed, isFalse);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, contains('Posibleng usa ka lima ka piso nga sensilyo, apan dili pa kumpirmado'));
+    });
+
+    test('Near close-up high-confidence Philippine note confirms cleanly without spurious rejection', () {
+      final nearNote = CurrencyDetection(
+        classId: 209,
+        denomination: 'PHP_POLYMER_1000',
+        value: 1000,
+        confidence: 0.95,
+        classMargin: 0.88,
+        x1: 20,
+        y1: 50,
+        x2: 950,
+        y2: 600, // Large area near camera
+        type: 'banknote',
+        confirmationState: DetectionConfirmationState.confirmed,
+      );
+
+      final eval = CurrencySafetyEvaluator.evaluate([nearNote], imageWidth: 1000, imageHeight: 1000);
+      expect(eval.status, AnnouncementSafetyStatus.confirmedSingle);
+      expect(eval.isTotalConfirmed, isTrue);
+      expect(eval.confirmedTotalRupees, 1000);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, 'Usa ka libo ka piso nga polymer nga papel.');
+    });
+
+    test('Coin resting on banknote in mixed scene confirms both without watermark false-suppression', () {
+      final noteUnderneath = CurrencyDetection(
+        classId: 204,
+        denomination: 'PHP_PAPER_500',
+        value: 500,
+        confidence: 0.92,
+        classMargin: 0.85,
+        x1: 50,
+        y1: 100,
+        x2: 750,
+        y2: 500,
+        type: 'banknote',
+        confirmationState: DetectionConfirmationState.confirmed,
+      );
+      final coinOnNote = CurrencyDetection(
+        classId: 300,
+        denomination: 'PHP_COIN_1_PISO',
+        value: 1,
+        confidence: 0.88,
+        classMargin: 0.70,
+        x1: 300,
+        y1: 250,
+        x2: 430,
+        y2: 380, // Sits directly inside the note bounding box (area 16,900 / 1,000,000 = 0.0169 >= 0.012)
+        type: 'coin',
+        confirmationState: DetectionConfirmationState.confirmed,
+      );
+
+      final eval = CurrencySafetyEvaluator.evaluate(
+        [noteUnderneath, coinOnNote],
+        imageWidth: 1000,
+        imageHeight: 1000,
+      );
+      expect(eval.status, AnnouncementSafetyStatus.confirmedMultiple);
+      expect(eval.isTotalConfirmed, isTrue);
+      expect(eval.confirmedTotalRupees, 501);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
+      expect(spoken, contains('Kinatibuk-an, lima ka gatos ug usa ka piso.'));
+    });
   });
 }

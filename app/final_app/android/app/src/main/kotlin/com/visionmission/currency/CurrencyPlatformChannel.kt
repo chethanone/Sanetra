@@ -161,7 +161,7 @@ class CurrencyPlatformChannel(
                     isCandidateApp -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
                     else -> defaultBanknote
                 }
-                val enableCandidateMode = !isPhilippines && isCandidateApp && !forceProdBaseline
+                val enableCandidateMode = isCandidateApp && !forceProdBaseline
                 val numThreads = call.argument<Int>("numThreads") ?: 4
 
                 val coinFallback = File(coinModelArg).name.ifEmpty {

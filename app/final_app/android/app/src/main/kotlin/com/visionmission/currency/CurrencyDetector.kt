@@ -141,6 +141,33 @@ class CurrencyDetector(
             CoinSpec("INR_20_COIN", 20, 27.0f, "Bimetallic (Nickel-Silver ring, Brass center)", shape = "Dodecagonal (12-sided)")
         )
 
+        val ALL_PHILIPPINE_BANKNOTE_SPECS = listOf(
+            // --- NEW GENERATION CURRENCY (NGC) PAPER BANKNOTES (2010 - present) ---
+            BanknoteSpec("PHP_PAPER_20", 20, "NGC_PAPER", 160f, 66f, "Orange", "Banaue Rice Terraces & Palm Civet"),
+            BanknoteSpec("PHP_PAPER_50", 50, "NGC_PAPER", 160f, 66f, "Red", "Taal Lake & Giant Trevally (Maliputo)"),
+            BanknoteSpec("PHP_PAPER_100", 100, "NGC_PAPER", 160f, 66f, "Violet", "Mayon Volcano & Whale Shark (Butanding)"),
+            BanknoteSpec("PHP_PAPER_200", 200, "NGC_PAPER", 160f, 66f, "Green", "Bohol Chocolate Hills & Philippine Tarsier"),
+            BanknoteSpec("PHP_PAPER_500", 500, "NGC_PAPER", 160f, 66f, "Yellow", "Puerto Princesa Subterranean River & Blue-naped Parrot"),
+            BanknoteSpec("PHP_PAPER_1000", 1000, "NGC_PAPER", 160f, 66f, "Blue", "Tubbataha Reefs & South Sea Pearl"),
+
+            // --- FIRST PHILIPPINE POLYMER BANKNOTE SERIES (FPPBS) (2022 - present) ---
+            BanknoteSpec("PHP_POLYMER_50", 50, "FPPBS_POLYMER", 160f, 66f, "Red", "Visayan Leopard Cat & Taal Lake"),
+            BanknoteSpec("PHP_POLYMER_100", 100, "FPPBS_POLYMER", 160f, 66f, "Violet", "South Philippine Dwarf Kingfisher & Mayon Volcano"),
+            BanknoteSpec("PHP_POLYMER_500", 500, "FPPBS_POLYMER", 160f, 66f, "Yellow", "Visayan Cockatoo & Puerto Princesa"),
+            BanknoteSpec("PHP_POLYMER_1000", 1000, "FPPBS_POLYMER", 160f, 66f, "Blue", "Philippine Eagle & Tubbataha Reefs"),
+
+            // --- OLD NEW DESIGN SERIES (NDS) (1985 - 2016) DEMONETIZED ---
+            BanknoteSpec("PHP_OLD_DEMONETIZED", 0, "NDS_DEMONETIZED", 160f, 66f, "Various", "Pre-2016 Historical Series", isLegalTender = false)
+        )
+
+        val ALL_PHILIPPINE_COIN_SPECS = listOf(
+            CoinSpec("PHP_COIN_025_SENTIMO", 25, 20.0f, "Nickel-plated steel", shape = "Plain edge circular"),
+            CoinSpec("PHP_COIN_1_PISO", 1, 23.0f, "Nickel-plated steel", shape = "Intermittent reeded edge circular"),
+            CoinSpec("PHP_COIN_5_PISO", 5, 25.0f, "Nickel-plated steel", shape = "Round / 2019 Nonagon (9-sided)"),
+            CoinSpec("PHP_COIN_10_PISO", 10, 27.0f, "Nickel-plated steel", shape = "Milled edge circular"),
+            CoinSpec("PHP_COIN_20_PISO", 20, 28.0f, "Bimetallic (Nickel-plated steel center, Bronze-plated steel ring)", shape = "Plain with micro-text circular")
+        )
+
         // Validation-calibrated Phase 4L.5 / 4M candidate banknote thresholds
         const val CANDIDATE_BANKNOTE_CONF = 0.28f
         const val CANDIDATE_NMS_IOU = 0.45f
@@ -1284,44 +1311,48 @@ class CurrencyDetector(
         // Single ₹200 notes must NEVER be converted to ₹10 (the ONNX model is highly accurate).
         // In multi-note scenes, only disambiguate when one note is chocolate brown and a peer note is bright yellow.
         val hasMultiNotes = collatedDetections.size > 1
-        val maxYellowChroma = if (hasMultiNotes) {
+        val maxYellowChroma = if (hasMultiNotes && countryCode == "IN") {
             collatedDetections.maxOfOrNull { analyzeBanknoteYellowChroma(orientedBitmap, it.box) } ?: 0.0f
         } else 0.0f
 
-        val opticallyCalibrated = collatedDetections.map { d ->
-            if (d.className == "INR_10") {
-                val chroma = analyzeBanknoteYellowChroma(orientedBitmap, d.box)
-                val isAlternate200 = d.top2ClassName == "INR_200" || d.suppressedConflictClassName == "INR_200"
-                if (chroma >= 0.16f || (isAlternate200 && chroma >= 0.15f)) {
-                    d.copy(
-                        classId = 4,
-                        className = "INR_200",
-                        top2ClassId = 0,
-                        top2ClassName = "INR_10",
-                        top2Confidence = d.confidence,
-                        classMargin = max(d.classMargin, 0.30f)
-                    )
+        val opticallyCalibrated = if (countryCode == "IN") {
+            collatedDetections.map { d ->
+                if (d.className == "INR_10") {
+                    val chroma = analyzeBanknoteYellowChroma(orientedBitmap, d.box)
+                    val isAlternate200 = d.top2ClassName == "INR_200" || d.suppressedConflictClassName == "INR_200"
+                    if (chroma >= 0.16f || (isAlternate200 && chroma >= 0.15f)) {
+                        d.copy(
+                            classId = 4,
+                            className = "INR_200",
+                            top2ClassId = 0,
+                            top2ClassName = "INR_10",
+                            top2Confidence = d.confidence,
+                            classMargin = max(d.classMargin, 0.30f)
+                        )
+                    } else {
+                        d
+                    }
+                } else if (d.className == "INR_200" && hasMultiNotes) {
+                    val chroma = analyzeBanknoteYellowChroma(orientedBitmap, d.box)
+                    val isAlternate10 = d.top2ClassName == "INR_10" || d.suppressedConflictClassName == "INR_10"
+                    if (chroma <= 0.11f && maxYellowChroma >= 0.18f && isAlternate10) {
+                        d.copy(
+                            classId = 0,
+                            className = "INR_10",
+                            top2ClassId = 4,
+                            top2ClassName = "INR_200",
+                            top2Confidence = d.confidence,
+                            classMargin = max(d.classMargin, 0.25f)
+                        )
+                    } else {
+                        d
+                    }
                 } else {
                     d
                 }
-            } else if (d.className == "INR_200" && hasMultiNotes) {
-                val chroma = analyzeBanknoteYellowChroma(orientedBitmap, d.box)
-                val isAlternate10 = d.top2ClassName == "INR_10" || d.suppressedConflictClassName == "INR_10"
-                if (chroma <= 0.11f && maxYellowChroma >= 0.18f && isAlternate10) {
-                    d.copy(
-                        classId = 0,
-                        className = "INR_10",
-                        top2ClassId = 4,
-                        top2ClassName = "INR_200",
-                        top2Confidence = d.confidence,
-                        classMargin = max(d.classMargin, 0.25f)
-                    )
-                } else {
-                    d
-                }
-            } else {
-                d
             }
+        } else {
+            collatedDetections
         }
 
         val result = ArrayList<Detection>(opticallyCalibrated.size)
@@ -1531,30 +1562,34 @@ class CurrencyDetector(
         // 1. Physically-grounded optical chromaticity disambiguation:
         // Circulating Indian 5 Rupee coins are Nickel-Brass (golden, yellowWarmth >= 0.10f).
         // Circulating Indian 2 Rupee and 1 Rupee coins are Ferritic Stainless Steel (silver/grey, yellowWarmth < 0.095f).
-        val opticallyCalibrated = coins.map { c ->
-            val warmth = analyzeCoinChromaticity(orientedBitmap, c.box)
-            if (c.className == "INR_5_COIN" && warmth < 0.095f) {
-                // Silver stainless steel coin misclassified as INR_5_COIN by neural net bias.
-                // A silver coin is INR_2_COIN (or INR_1_COIN if small).
-                c.copy(
-                    classId = 1,
-                    className = "INR_2_COIN",
-                    top2ClassId = 2,
-                    top2ClassName = "INR_5_COIN",
-                    classMargin = max(c.classMargin, 0.25f)
-                )
-            } else if (c.className == "INR_2_COIN" && warmth >= 0.13f) {
-                // Golden brass coin misclassified as INR_2_COIN -> calibrate to INR_5_COIN
-                c.copy(
-                    classId = 2,
-                    className = "INR_5_COIN",
-                    top2ClassId = 1,
-                    top2ClassName = "INR_2_COIN",
-                    classMargin = max(c.classMargin, 0.25f)
-                )
-            } else {
-                c
+        val opticallyCalibrated = if (countryCode == "IN") {
+            coins.map { c ->
+                val warmth = analyzeCoinChromaticity(orientedBitmap, c.box)
+                if (c.className == "INR_5_COIN" && warmth < 0.095f) {
+                    // Silver stainless steel coin misclassified as INR_5_COIN by neural net bias.
+                    // A silver coin is INR_2_COIN (or INR_1_COIN if small).
+                    c.copy(
+                        classId = 1,
+                        className = "INR_2_COIN",
+                        top2ClassId = 2,
+                        top2ClassName = "INR_5_COIN",
+                        classMargin = max(c.classMargin, 0.25f)
+                    )
+                } else if (c.className == "INR_2_COIN" && warmth >= 0.13f) {
+                    // Golden brass coin misclassified as INR_2_COIN -> calibrate to INR_5_COIN
+                    c.copy(
+                        classId = 2,
+                        className = "INR_5_COIN",
+                        top2ClassId = 1,
+                        top2ClassName = "INR_2_COIN",
+                        classMargin = max(c.classMargin, 0.25f)
+                    )
+                } else {
+                    c
+                }
             }
+        } else {
+            coins
         }
 
         // 2. Multi-Coin Relative Geometric Area Calibration:
@@ -1564,7 +1599,7 @@ class CurrencyDetector(
         // - Homogeneous predictions (all 1 or all 2) are NEVER split based solely on perspective size variations.
         // - Relative area arbitration applies ONLY to ambiguous coins (margin < 0.18f or confidence < 0.48f)
         //   when BOTH classes are present and there is a clear bimodal size distribution.
-        val calibratedCoins = if (opticallyCalibrated.size > 1) {
+        val calibratedCoins = if (countryCode == "IN" && opticallyCalibrated.size > 1) {
             val silverCoins = opticallyCalibrated.filter { it.className in listOf("INR_1_COIN", "INR_2_COIN") }
             val hasBothClasses = silverCoins.any { it.className == "INR_1_COIN" } && silverCoins.any { it.className == "INR_2_COIN" }
 
