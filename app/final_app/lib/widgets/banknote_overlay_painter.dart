@@ -6,11 +6,13 @@ class BanknoteOverlayPainter extends CustomPainter {
   final List<CurrencyDetection> detections;
   final int imageWidth;
   final int imageHeight;
+  final String currencySymbol;
 
   const BanknoteOverlayPainter({
     required this.detections,
     required this.imageWidth,
     required this.imageHeight,
+    this.currencySymbol = '₹',
   });
 
   static Color getColorForValue(int value, {String denomination = ''}) {
@@ -143,8 +145,9 @@ class BanknoteOverlayPainter extends CustomPainter {
       } else if (isUnrecognised && detection.value == 0) {
         labelText = 'UNRECOGNISED';
       } else {
+        final sym = detection.denomination.contains('PHP') ? '₱' : currencySymbol;
         final isCoin = detection.denomination.contains('COIN') || detection.value < 10;
-        final baseLabel = isCoin ? '₹${detection.value} Coin' : '₹${detection.value}';
+        final baseLabel = isCoin ? '$sym${detection.value} Coin' : '$sym${detection.value}';
         labelText = detection.isConflicting
             ? '$baseLabel ?'
             : (detection.isTentative ? '~$baseLabel' : baseLabel);

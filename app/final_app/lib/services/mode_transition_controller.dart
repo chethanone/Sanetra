@@ -10,6 +10,7 @@ class ModeTransitionController {
     this.selectorInactivityTimeout = const Duration(seconds: 4),
     bool initialCurrencyMode = true,
     this.onSelectorTimeout,
+    this.onCountrySelectorTimeout,
     this.onTriggerAutoOcr,
     this.onTriggerRereadOcr,
     this.onStopOcr,
@@ -17,6 +18,7 @@ class ModeTransitionController {
 
   final Duration selectorInactivityTimeout;
   final void Function()? onSelectorTimeout;
+  final void Function()? onCountrySelectorTimeout;
   final void Function(int modeGenerationId)? onTriggerAutoOcr;
   final void Function(int modeGenerationId)? onTriggerRereadOcr;
   final void Function(int modeGenerationId)? onStopOcr;
@@ -25,6 +27,7 @@ class ModeTransitionController {
   int _modeGenerationId = 0;
   int _lastAutoOcrGenerationId = -1;
   bool _isSelectorOpen = false;
+  bool _isCountrySelectionOpen = false;
   Timer? _selectorTimer;
   DateTime? _selectorOpenedAt;
   DateTime? _selectorClosedAt;
@@ -32,11 +35,18 @@ class ModeTransitionController {
   bool get isCurrencyMode => _isCurrencyMode;
   int get modeGenerationId => _modeGenerationId;
   bool get isSelectorOpen => _isSelectorOpen;
+  bool get isCountrySelectionOpen => _isCountrySelectionOpen;
   DateTime? get selectorOpenedAt => _selectorOpenedAt;
   DateTime? get selectorClosedAt => _selectorClosedAt;
 
+  void setCountrySelectionOpen(bool open) {
+    _isCountrySelectionOpen = open;
+    resetSelectorTimer();
+  }
+
   /// Open the language selector and start the single 4-second inactivity timer.
   void openSelector() {
+    _isCountrySelectionOpen = false;
     if (_isSelectorOpen) {
       resetSelectorTimer();
       return;
@@ -53,10 +63,20 @@ class ModeTransitionController {
     if (!_isSelectorOpen) return;
     _selectorTimer = Timer(selectorInactivityTimeout, () {
       if (!_isSelectorOpen) return;
-      _isSelectorOpen = false;
-      _selectorClosedAt = DateTime.now();
-      _selectorTimer = null;
-      onSelectorTimeout?.call();
+      if (_isCountrySelectionOpen) {
+        // If user is on country selection page and doesn't move:
+        // go back to voice page normally after 4 secs
+        _isCountrySelectionOpen = false;
+        onCountrySelectorTimeout?.call();
+        // restart 4s timer on the voice/language page
+        resetSelectorTimer();
+      } else {
+        // as normal close the widget after four secs
+        _isSelectorOpen = false;
+        _selectorClosedAt = DateTime.now();
+        _selectorTimer = null;
+        onSelectorTimeout?.call();
+      }
     });
   }
 
@@ -64,6 +84,7 @@ class ModeTransitionController {
   void closeSelector() {
     _selectorTimer?.cancel();
     _selectorTimer = null;
+    _isCountrySelectionOpen = false;
     if (!_isSelectorOpen) return;
     _isSelectorOpen = false;
     _selectorClosedAt = DateTime.now();

@@ -13,8 +13,27 @@ class CurrencyLanguageOption {
   final String spokenConfirm;
 }
 
-/// Visual order of currency languages: 1. English, 2. Kannada, 3. Hindi, 4. Bisaya.
-const List<CurrencyLanguageOption> kCurrencyLanguages = [
+/// Represents a supported country region in the voice selector popup.
+class CurrencyCountryOption {
+  const CurrencyCountryOption({
+    required this.code,
+    required this.name,
+    required this.spokenName,
+    required this.flag,
+    required this.languages,
+    required this.defaultLanguage,
+  });
+
+  final String code;
+  final String name;
+  final String spokenName;
+  final String flag;
+  final List<CurrencyLanguageOption> languages;
+  final String defaultLanguage;
+}
+
+/// Indian subcontinent languages (3 languages: English, Kannada, Hindi).
+const List<CurrencyLanguageOption> kIndianLanguages = [
   CurrencyLanguageOption(
     code: 'en-IN',
     label: 'English',
@@ -30,12 +49,48 @@ const List<CurrencyLanguageOption> kCurrencyLanguages = [
     label: 'हिन्दी',
     spokenConfirm: 'हिन्दी',
   ),
+];
+
+/// Philippine archipelago languages (for now, Bisaya / Cebuano).
+const List<CurrencyLanguageOption> kPhilippineLanguages = [
   CurrencyLanguageOption(
     code: 'ceb-PH',
     label: 'Bisaya',
     spokenConfirm: 'Bisaya',
   ),
 ];
+
+/// Supported country regions: 1. India, 2. Philippines.
+const List<CurrencyCountryOption> kCurrencyCountries = [
+  CurrencyCountryOption(
+    code: 'IN',
+    name: 'India',
+    spokenName: 'India',
+    flag: '🇮🇳',
+    languages: kIndianLanguages,
+    defaultLanguage: 'en-IN',
+  ),
+  CurrencyCountryOption(
+    code: 'PH',
+    name: 'Philippines',
+    spokenName: 'Philippines',
+    flag: '🇵🇭',
+    languages: kPhilippineLanguages,
+    defaultLanguage: 'ceb-PH',
+  ),
+];
+
+/// Combined list of all supported currency languages across all countries.
+const List<CurrencyLanguageOption> kCurrencyLanguages = [
+  ...kIndianLanguages,
+  ...kPhilippineLanguages,
+];
+
+/// Faces of the voice selector pop-up widget.
+enum PopupFace {
+  language,
+  country,
+}
 
 /// Callback signature for speaking a language announcement with interrupt support.
 typedef LanguageSpeakCallback = Future<void> Function(
@@ -57,26 +112,48 @@ typedef PreemptLanguageSpeakCallback = Future<void> Function(
 /// Callback signature for cancelling any active/outdated language announcement.
 typedef LanguageStopCallback = Future<void> Function();
 
-/// Manages currency language selection, Volume Up/Down navigation direction,
-/// and immediate epoch-guarded spoken announcements without debounce.
+/// Manages currency language and country selection, Volume Up/Down navigation,
+/// 3D card flip transitions between language and country views, and immediate
+/// epoch-guarded spoken announcements without debounce.
 class CurrencyLanguageController {
   CurrencyLanguageController({
     String initialLanguage = 'en-IN',
-    this._onSpeak,
-    this._onPreemptSpeak,
-    this._onStopSpeech,
-    this._onPreferenceChanged,
-  }) : _selectedCode = isValidCode(initialLanguage) ? initialLanguage : 'en-IN';
+    String? initialCountry,
+    this.onSpeak,
+    this.onPreemptSpeak,
+    this.onStopSpeech,
+    this.onPreferenceChanged,
+    this.onCountryPreferenceChanged,
+  })  : _selectedCode = isValidCode(initialLanguage) ? initialLanguage : 'en-IN',
+        _selectedCountryCode = initialCountry ?? countryForLanguage(initialLanguage);
 
   String _selectedCode;
+  String _selectedCountryCode;
   int _announcementEpoch = 0;
-  final LanguageSpeakCallback? _onSpeak;
-  final PreemptLanguageSpeakCallback? _onPreemptSpeak;
-  final LanguageStopCallback? _onStopSpeech;
-  final void Function(String code)? _onPreferenceChanged;
+  PopupFace _popupFace = PopupFace.language;
+
+  final LanguageSpeakCallback? onSpeak;
+  final PreemptLanguageSpeakCallback? onPreemptSpeak;
+  final LanguageStopCallback? onStopSpeech;
+  final void Function(String code)? onPreferenceChanged;
+  final void Function(String countryCode)? onCountryPreferenceChanged;
 
   String get selectedCode => _selectedCode;
+  String get selectedCountryCode => _selectedCountryCode;
+  PopupFace get popupFace => _popupFace;
   int get announcementGenerationId => _announcementEpoch;
+
+  static String countryForLanguage(String langCode) {
+    if (langCode == 'ceb-PH') return 'PH';
+    return 'IN';
+  }
+
+  CurrencyCountryOption get currentCountry => kCurrencyCountries.firstWhere(
+        (c) => c.code == _selectedCountryCode,
+        orElse: () => kCurrencyCountries.first,
+      );
+
+  List<CurrencyLanguageOption> get availableLanguages => currentCountry.languages;
 
   CurrencyLanguageOption get selectedOption => kCurrencyLanguages.firstWhere(
         (l) => l.code == _selectedCode,
@@ -86,40 +163,152 @@ class CurrencyLanguageController {
   static bool isValidCode(String code) =>
       kCurrencyLanguages.any((l) => l.code == code);
 
+  void setCountry(String countryCode) {
+    if (!kCurrencyCountries.any((c) => c.code == countryCode)) return;
+    _selectedCountryCode = countryCode;
+    if (!currentCountry.languages.any((l) => l.code == _selectedCode)) {
+      _selectedCode = currentCountry.defaultLanguage;
+    }
+  }
+
   void setSelectedCode(String code) {
     if (!isValidCode(code)) return;
     _selectedCode = code;
+    _selectedCountryCode = countryForLanguage(code);
   }
 
-  /// Short Volume Up: navigate UP to the previous item (with wraparound).
-  CurrencyLanguageOption navigateUp({bool isMuted = false, int keyAgeMs = 0}) =>
-      _step(-1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+  void setPopupFace(PopupFace face) {
+    _popupFace = face;
+  }
 
-  /// Short Volume Down: navigate DOWN to the next item (with wraparound).
-  CurrencyLanguageOption navigateDown({bool isMuted = false, int keyAgeMs = 0}) =>
-      _step(1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+  /// Flip between Language and Country faces.
+  /// When flipping from country back to language, confirms the selected country
+  /// and updates the active language to the country's default if needed.
+  CurrencyLanguageOption confirmCountrySelection() {
+    if (!currentCountry.languages.any((l) => l.code == _selectedCode)) {
+      _selectedCode = currentCountry.defaultLanguage;
+      onPreferenceChanged?.call(_selectedCode);
+    }
+    onCountryPreferenceChanged?.call(_selectedCountryCode);
+    return selectedOption;
+  }
 
-  CurrencyLanguageOption _step(
+  PopupFace flipCard({bool isMuted = false}) {
+    if (_popupFace == PopupFace.language) {
+      _popupFace = PopupFace.country;
+      final epoch = ++_announcementEpoch;
+      if (!isMuted) {
+        _announceCountry(epoch, currentCountry);
+      }
+    } else {
+      _popupFace = PopupFace.language;
+      confirmCountrySelection();
+      final epoch = ++_announcementEpoch;
+      if (!isMuted) {
+        _announceEpoch(epoch, selectedOption);
+      }
+    }
+    return _popupFace;
+  }
+
+  /// Short Volume Up: navigate within current face (with wraparound).
+  CurrencyLanguageOption navigateUp({bool isMuted = false, int keyAgeMs = 0}) {
+    if (_popupFace == PopupFace.country) {
+      navigateCountryUp(isMuted: isMuted, keyAgeMs: keyAgeMs);
+      return selectedOption;
+    }
+    return _stepLang(-1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+  }
+
+  /// Short Volume Down: navigate within current face (with wraparound).
+  CurrencyLanguageOption navigateDown({bool isMuted = false, int keyAgeMs = 0}) {
+    if (_popupFace == PopupFace.country) {
+      navigateCountryDown(isMuted: isMuted, keyAgeMs: keyAgeMs);
+      return selectedOption;
+    }
+    return _stepLang(1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+  }
+
+  /// Navigate countries: UP (with wraparound)
+  CurrencyCountryOption navigateCountryUp({bool isMuted = false, int keyAgeMs = 0}) =>
+      _stepCountry(-1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+
+  /// Navigate countries: DOWN (with wraparound)
+  CurrencyCountryOption navigateCountryDown({bool isMuted = false, int keyAgeMs = 0}) =>
+      _stepCountry(1, isMuted: isMuted, keyAgeMs: keyAgeMs);
+
+  CurrencyCountryOption _stepCountry(
     int delta, {
     bool isMuted = false,
     int keyAgeMs = 0,
   }) {
     final currentIdx =
-        kCurrencyLanguages.indexWhere((l) => l.code == _selectedCode);
+        kCurrencyCountries.indexWhere((c) => c.code == _selectedCountryCode);
     final baseIdx = currentIdx < 0 ? 0 : currentIdx;
     final nextIdx =
-        (baseIdx + delta + kCurrencyLanguages.length) % kCurrencyLanguages.length;
-    final selected = kCurrencyLanguages[nextIdx];
+        (baseIdx + delta + kCurrencyCountries.length) % kCurrencyCountries.length;
+    final selectedCountry = kCurrencyCountries[nextIdx];
 
-    // 1. Update selected language preference immediately.
-    _selectedCode = selected.code;
-    _onPreferenceChanged?.call(selected.code);
+    _selectedCountryCode = selectedCountry.code;
+    onCountryPreferenceChanged?.call(selectedCountry.code);
 
-    // 2. Cancel outdated announcement and speak the latest language immediately
-    //    without any debounce timer.
     final epoch = ++_announcementEpoch;
     if (!isMuted) {
-      final preempt = _onPreemptSpeak;
+      _announceCountry(epoch, selectedCountry, keyAgeMs: keyAgeMs);
+    }
+    return selectedCountry;
+  }
+
+  Future<void> _announceCountry(
+    int epoch,
+    CurrencyCountryOption country, {
+    int keyAgeMs = 0,
+  }) async {
+    final stop = onStopSpeech;
+    if (stop != null) await stop();
+    if (epoch != _announcementEpoch) return;
+
+    final preempt = onPreemptSpeak;
+    if (preempt != null) {
+      unawaited(
+        preempt(
+          country.spokenName,
+          language: 'en-IN',
+          generationId: epoch,
+          keyAgeMs: keyAgeMs,
+        ),
+      );
+    } else {
+      final speak = onSpeak;
+      if (speak != null) {
+        unawaited(
+          speak(
+            country.spokenName,
+            language: 'en-IN',
+            interrupt: true,
+          ),
+        );
+      }
+    }
+  }
+
+  CurrencyLanguageOption _stepLang(
+    int delta, {
+    bool isMuted = false,
+    int keyAgeMs = 0,
+  }) {
+    final langs = availableLanguages;
+    final currentIdx = langs.indexWhere((l) => l.code == _selectedCode);
+    final baseIdx = currentIdx < 0 ? 0 : currentIdx;
+    final nextIdx = (baseIdx + delta + langs.length) % langs.length;
+    final selected = langs[nextIdx];
+
+    _selectedCode = selected.code;
+    onPreferenceChanged?.call(selected.code);
+
+    final epoch = ++_announcementEpoch;
+    if (!isMuted) {
+      final preempt = onPreemptSpeak;
       if (preempt != null) {
         unawaited(
           preempt(
@@ -133,7 +322,7 @@ class CurrencyLanguageController {
         unawaited(_announceEpoch(epoch, selected));
       }
     } else {
-      final stop = _onStopSpeech;
+      final stop = onStopSpeech;
       if (stop != null) {
         unawaited(stop());
       }
@@ -146,13 +335,13 @@ class CurrencyLanguageController {
     int epoch,
     CurrencyLanguageOption selected,
   ) async {
-    final stop = _onStopSpeech;
+    final stop = onStopSpeech;
     if (stop != null) {
       await stop();
     }
     if (epoch != _announcementEpoch) return;
 
-    final speak = _onSpeak;
+    final speak = onSpeak;
     if (speak != null) {
       await speak(
         selected.spokenConfirm,

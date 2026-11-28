@@ -64,14 +64,29 @@ class BisayaNumberNormalizer {
     return n.toString();
   }
 
-  /// Format a single grouped Indian Rupee denomination in Cebuano, e.g.
-  /// `(INR_200, 200, 2)` -> `"duha ka duha ka gatos ka rupee nga papel"`.
+  /// Format a single grouped Philippine currency denomination in Cebuano, e.g.
+  /// `(PHP_PAPER_100, 100, 2)` -> `"duha ka usa ka gatos ka piso nga papel"`.
   static String formatBisayaGroup(String denomination, int value, int count) {
-    final bool isCoin = denomination.toUpperCase().contains('COIN');
+    final upper = denomination.toUpperCase();
+    if (upper == 'PHP_OLD_DEMONETIZED') {
+      return 'karaang kwarta nga dili na magamit';
+    }
+    final bool isSentimo = upper.contains('SENTIMO');
+    final bool isCoin = upper.contains('COIN') || isSentimo;
+    final bool isPolymer = upper.contains('POLYMER');
     final String countWords = numberToCebuanoWords(count);
+
+    if (isSentimo) {
+      final sentimoVal = value > 0 && value < 100 ? value : 25;
+      final sentimoWords = numberToCebuanoWords(sentimoVal);
+      return '$countWords ka $sentimoWords ka sentimo nga sensilyo';
+    }
+
     final String denomWords = numberToCebuanoWords(value);
-    final String unit = isCoin ? 'sensilyo' : 'papel';
-    return '$countWords ka $denomWords ka rupee nga $unit';
+    final String unit = isCoin
+        ? 'sensilyo'
+        : (isPolymer ? 'polymer nga papel' : 'papel');
+    return '$countWords ka $denomWords ka piso nga $unit';
   }
 
   static String _capitalize(String s) {
@@ -98,7 +113,8 @@ class BisayaNumberNormalizer {
     return (counts: counts, values: values);
   }
 
-  /// Format [assessment] into natural, understandable Cebuano (Bisaya) currency speech.
+  /// Format [assessment] into natural, understandable Cebuano (Bisaya) currency speech
+  /// strictly using Philippine Peso notes and coins with identical safety mechanisms.
   static String formatAssessmentBisaya(CurrencySafetyAssessment assessment) {
     final bool isInvalid = assessment.reasons.contains('INVALID_CURRENCY_DETECTED') ||
         assessment.reasons.contains('FOREIGN_CURRENCY_DETECTED') ||
@@ -124,7 +140,8 @@ class BisayaNumberNormalizer {
           return 'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.';
         }
         if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
-            assessment.reasons.contains('UNCERTAIN_COUNT')) {
+            assessment.reasons.contains('UNCERTAIN_COUNT') ||
+            assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {
           return 'Dili klaro o nagpatong ang mga kwarta. Palihug ibulag kini ug sulayi pag-usab.';
         }
         return 'Nagkasumpaki ang kantidad sa kwarta. Palihug usba ang suga o anggulo ug sulayi pag-usab.';
@@ -139,7 +156,18 @@ class BisayaNumberNormalizer {
         final d = assessment.screenedDetections.first;
         return '${_capitalize(formatBisayaGroup(d.denomination, d.value, 1))}.';
       case AnnouncementSafetyStatus.confirmedMultiple:
-        final agg = _aggregate(assessment.screenedDetections);
+        final demonetized = assessment.screenedDetections
+            .where((d) => d.denomination.toUpperCase() == 'PHP_OLD_DEMONETIZED')
+            .toList();
+        final spendable = assessment.screenedDetections
+            .where((d) => d.denomination.toUpperCase() != 'PHP_OLD_DEMONETIZED')
+            .toList();
+
+        if (spendable.isEmpty && demonetized.isNotEmpty) {
+          return 'Pahimangno: karaang papel nga kwarta nga dili na magamit. Wala kini giapil sa kinatibuk-an.';
+        }
+
+        final agg = _aggregate(spendable.isNotEmpty ? spendable : assessment.screenedDetections);
         final parts = <String>[];
         agg.counts.forEach((denom, count) {
           final val = agg.values[denom] ?? 0;
@@ -148,7 +176,11 @@ class BisayaNumberNormalizer {
         final total =
             assessment.confirmedTotalRupees ?? assessment.visibleDetectedSumRupees;
         final totalWords = numberToCebuanoWords(total);
-        return '${_capitalize(_joinBisayaList(parts))}. Kinatibuk-an, $totalWords ka rupee.';
+        final base = '${_capitalize(_joinBisayaList(parts))}. Kinatibuk-an, $totalWords ka piso.';
+        if (demonetized.isNotEmpty) {
+          return '$base Pahimangno: may karaang kwarta nga dili na magamit ug wala giapil sa kinatibuk-an.';
+        }
+        return base;
     }
   }
 }

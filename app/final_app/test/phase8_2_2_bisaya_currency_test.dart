@@ -124,69 +124,135 @@ void main() {
         'Walay kwarta nga nakita. Palihug ipaduol pa gamay.',
       );
 
-      final single200 = _assess([('INR_200', 200)]);
+      final single200 = _assess([('PHP_PAPER_200', 200)]);
       expect(
         CurrencySpeechFormatter.formatAssessment(single200, language: 'ceb-PH'),
-        'Usa ka duha ka gatos ka rupee nga papel.',
+        'Usa ka duha ka gatos ka piso nga papel.',
       );
 
-      final single5Coin = _assess([('COIN_5', 5)]);
+      final single5Coin = _assess([('PHP_COIN_5_PISO', 5)]);
       expect(
         CurrencySpeechFormatter.formatAssessment(single5Coin, language: 'ceb-PH'),
-        'Usa ka lima ka rupee nga sensilyo.',
+        'Usa ka lima ka piso nga sensilyo.',
       );
 
-      final two200 = _assess([('INR_200', 200), ('INR_200', 200)]);
+      final two200 = _assess([('PHP_PAPER_200', 200), ('PHP_PAPER_200', 200)]);
       expect(
         CurrencySpeechFormatter.formatAssessment(two200, language: 'ceb-PH'),
-        'Duha ka duha ka gatos ka rupee nga papel. Kinatibuk-an, upat ka gatos ka rupee.',
+        'Duha ka duha ka gatos ka piso nga papel. Kinatibuk-an, upat ka gatos ka piso.',
       );
 
       final twentyFiveTwo = _assess([
-        ('INR_20', 20),
-        ('COIN_5', 5),
-        ('COIN_2', 2),
+        ('PHP_PAPER_20', 20),
+        ('PHP_COIN_5_PISO', 5),
+        ('PHP_COIN_2_PISO', 2),
       ]);
       final spoken27 = CurrencySpeechFormatter.formatAssessment(
         twentyFiveTwo,
         language: 'ceb-PH',
       );
-      expect(spoken27, contains('Kinatibuk-an, kawhaan ug pito ka rupee.'));
+      expect(spoken27, contains('Kinatibuk-an, kawhaan ug pito ka piso.'));
       expect(RegExp(r'\d').hasMatch(spoken27), isFalse);
 
       final tentative = CurrencySafetyEvaluator.evaluate(
-        [_det('INR_50', 50, conf: 0.36)],
+        [_det('PHP_PAPER_50', 50, conf: 0.36)],
         candidateMode: true,
       );
       expect(
         CurrencySpeechFormatter.formatAssessment(tentative, language: 'ceb-PH'),
-        contains('Posibleng usa ka kalim-an ka rupee nga papel, apan dili pa kumpirmado.'),
+        contains('Posibleng usa ka kalim-an ka piso nga papel, apan dili pa kumpirmado.'),
+      );
+
+      // Invalid and unrecognised safety mechanisms
+      final invalidAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 0,
+        conflictingCount: 1,
+        hasUncertainCount: false,
+        reasons: const {'INVALID_CURRENCY_DETECTED'},
+        spokenMessage: 'Invalid',
+        bannerHeadline: 'INVALID',
+        bannerSubtitle: 'Invalid currency',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(invalidAssess, language: 'ceb-PH'),
+        'Dili balido',
+      );
+
+      final unrecogAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 0,
+        conflictingCount: 1,
+        hasUncertainCount: false,
+        reasons: const {'UNRECOGNISED_CURRENCY'},
+        spokenMessage: 'Unrecognised currency. Hold steady and try again.',
+        bannerHeadline: 'UNRECOGNISED',
+        bannerSubtitle: 'Unrecognised note',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(unrecogAssess, language: 'ceb-PH'),
+        'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.',
       );
     });
   });
 
-  group('CurrencyLanguageController with Bisaya', () {
-    test('Supports 4 languages in exact order with forward/reverse wraparound', () {
+  group('CurrencyLanguageController with Bisaya & Country Flipping', () {
+    test('Supports India 3 languages and Philippines Bisaya with card flip', () {
       expect(
         kCurrencyLanguages.map((l) => l.code).toList(),
         ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH'],
       );
       expect(kCurrencyLanguages.last.label, 'Bisaya');
 
-      String? persisted;
+      String? persistedLang;
+      String? persistedCountry;
       final ctrl = CurrencyLanguageController(
         initialLanguage: 'en-IN',
-        onPreferenceChanged: (code) => persisted = code,
+        onPreferenceChanged: (code) => persistedLang = code,
+        onCountryPreferenceChanged: (code) => persistedCountry = code,
       );
 
+      // 1. In India (default): exactly 3 languages in cyclical order
+      expect(ctrl.currentCountry.code, 'IN');
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['en-IN', 'kn-IN', 'hi-IN']);
       expect(ctrl.navigateDown().code, 'kn-IN');
       expect(ctrl.navigateDown().code, 'hi-IN');
-      expect(ctrl.navigateDown().code, 'ceb-PH');
-      expect(persisted, 'ceb-PH');
-      expect(ctrl.navigateDown().code, 'en-IN');
-      expect(ctrl.navigateUp().code, 'ceb-PH');
+      expect(ctrl.navigateDown().code, 'en-IN'); // Wraps back to English within India!
+      expect(ctrl.navigateUp().code, 'hi-IN');
 
+      // 2. Double-press/flip to Country Selection page
+      expect(ctrl.popupFace, PopupFace.language);
+      ctrl.flipCard();
+      expect(ctrl.popupFace, PopupFace.country);
+
+      // 3. Navigate countries using same Volume Up/Down
+      expect(ctrl.currentCountry.code, 'IN');
+      final nextCountry = ctrl.navigateCountryDown();
+      expect(nextCountry.code, 'PH');
+      expect(nextCountry.name, 'Philippines');
+      expect(persistedCountry, 'PH');
+
+      // 4. Double-press/flip again to confirm Philippines and view its languages
+      ctrl.flipCard();
+      expect(ctrl.popupFace, PopupFace.language);
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(ctrl.selectedCode, 'ceb-PH');
+      expect(persistedLang, 'ceb-PH');
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH']);
+
+      // 5. Restoring with ceb-PH restores Philippines as the country
       final restored = CurrencyLanguageController(initialLanguage: 'ceb-PH');
+      expect(restored.currentCountry.code, 'PH');
       expect(restored.selectedCode, 'ceb-PH');
       expect(restored.selectedOption.label, 'Bisaya');
     });
@@ -264,7 +330,7 @@ void main() {
       final multiNotes = _assess([('INR_500', 500), ('INR_100', 100), ('INR_100', 100)]);
       expect(
         CurrencySpeechFormatter.formatAssessment(multiNotes, language: 'ceb-PH'),
-        contains('Kinatibuk-an, pito ka gatos ka rupee.'),
+        contains('Kinatibuk-an, pito ka gatos ka piso.'),
       );
       expect(
         BisayaSpeechAssembler.clipsForAssessment(multiNotes),

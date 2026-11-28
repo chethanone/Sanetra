@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:camera/camera.dart';
@@ -112,6 +113,8 @@ class _CameraScreenState extends State<CameraScreen>
         onStopSpeech: () => _speechService.stop(),
         onPreferenceChanged: (code) =>
             unawaited(_saveCurrencyLanguagePreference(code)),
+        onCountryPreferenceChanged: (countryCode) =>
+            unawaited(_saveCurrencyCountryPreference(countryCode)),
       );
 
   bool _isProcessingFrame = false;
@@ -132,6 +135,21 @@ class _CameraScreenState extends State<CameraScreen>
     selectorInactivityTimeout: const Duration(seconds: 4),
     initialCurrencyMode: _isCurrencyMode,
     onSelectorTimeout: () => _closeLanguagePopup(announce: true),
+    onCountrySelectorTimeout: () {
+      if (mounted && _showLanguagePopup && _languageController.popupFace == PopupFace.country) {
+        setState(() {
+          _languageController.setPopupFace(PopupFace.language);
+        });
+        debugPrint('[POPUP-TIMEOUT] 4s inactivity on Country Selection -> Auto-flipping back to Language page');
+        if (!_isMuted) {
+          unawaited(_speechService.speakText(
+            'Returning to language selector',
+            language: 'en-IN',
+            interrupt: false,
+          ));
+        }
+      }
+    },
     onTriggerAutoOcr: (modeGen) {
       unawaited(
         _triggerOcrTextRecognition(
@@ -318,8 +336,18 @@ class _CameraScreenState extends State<CameraScreen>
     return File('${dir.path}/currency_language_pref.txt');
   }
 
+  Future<File> _countryPrefFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/currency_country_pref.txt');
+  }
+
   Future<void> _loadCurrencyLanguagePreference() async {
     try {
+      final countryFile = await _countryPrefFile();
+      if (await countryFile.exists()) {
+        final savedCountry = (await countryFile.readAsString()).trim();
+        _languageController.setCountry(savedCountry);
+      }
       final file = await _languagePrefFile();
       if (await file.exists()) {
         final saved = (await file.readAsString()).trim();
@@ -330,11 +358,11 @@ class _CameraScreenState extends State<CameraScreen>
             _currencyLanguage = saved;
             _syncCurrencyRegionForLanguage(saved);
           });
-          debugPrint('[PREF] Loaded currency language: $saved');
+          debugPrint('[PREF] Loaded currency language: $saved (country=${_languageController.currentCountry.code})');
         }
       }
     } catch (e) {
-      debugPrint('[PREF] Failed to load currency language: $e');
+      debugPrint('[PREF] Failed to load currency preferences: $e');
     }
   }
 
@@ -344,6 +372,15 @@ class _CameraScreenState extends State<CameraScreen>
       await file.writeAsString(code, flush: true);
     } catch (e) {
       debugPrint('[PREF] Failed to save currency language: $e');
+    }
+  }
+
+  Future<void> _saveCurrencyCountryPreference(String countryCode) async {
+    try {
+      final file = await _countryPrefFile();
+      await file.writeAsString(countryCode, flush: true);
+    } catch (e) {
+      debugPrint('[PREF] Failed to save currency country: $e');
     }
   }
 
@@ -375,14 +412,19 @@ class _CameraScreenState extends State<CameraScreen>
           if (_showLanguagePopup) {
             final args = call.arguments as Map?;
             final keyAgeMs = (args?['nativeAgeMs'] as int?) ?? 0;
-            _navigateLanguageUp(keyAgeMs: keyAgeMs);
+            _onPopupVolumeUpPressed(keyAgeMs: keyAgeMs);
           }
           break;
         case 'onPopupVolumeDown':
           if (_showLanguagePopup) {
             final args = call.arguments as Map?;
             final keyAgeMs = (args?['nativeAgeMs'] as int?) ?? 0;
-            _navigateLanguageDown(keyAgeMs: keyAgeMs);
+            _onPopupVolumeDownPressed(keyAgeMs: keyAgeMs);
+          }
+          break;
+        case 'onPopupDoublePress':
+          if (_showLanguagePopup) {
+            _handlePopupDoublePress();
           }
           break;
         case 'onSynthKannadaEval':
@@ -1367,6 +1409,8 @@ class _CameraScreenState extends State<CameraScreen>
     HapticFeedback.mediumImpact();
     _currencyInferenceEpoch++;
     _isSpeakingCurrency = false;
+    _languageController.setPopupFace(PopupFace.language);
+    _modeController.setCountrySelectionOpen(false);
     setState(() => _showLanguagePopup = true);
     _syncPopupStateToNative(true);
     _speechService.setSelectorOpen(true);
@@ -1386,6 +1430,81 @@ class _CameraScreenState extends State<CameraScreen>
         ),
       );
     }
+  }
+
+  void _handlePopupDoublePress() {
+    if (!_showLanguagePopup) return;
+    HapticFeedback.mediumImpact();
+    _resetLanguagePopupTimer();
+
+    if (_languageController.popupFace == PopupFace.language) {
+      // Flip from language to country selection
+      setState(() {
+        _languageController.setPopupFace(PopupFace.country);
+        _modeController.setCountrySelectionOpen(true);
+      });
+      final country = _languageController.currentCountry;
+      if (!_isMuted) {
+        unawaited(
+          _speechService.speakText(
+            'Country selection. ${country.spokenName} selected.',
+            language: 'en-IN',
+            interrupt: true,
+          ),
+        );
+      }
+      debugPrint('[POPUP-FLIP] Card flipped to Country Selection (${country.name})');
+    } else {
+      // Flip from country back to language selection (confirming selected country)
+      final country = _languageController.currentCountry;
+      final newLang = _languageController.confirmCountrySelection();
+      setState(() {
+        _languageController.setPopupFace(PopupFace.language);
+        _modeController.setCountrySelectionOpen(false);
+        _currencyLanguage = newLang.code;
+        _syncCurrencyRegionForLanguage(newLang.code);
+      });
+      unawaited(_saveCurrencyLanguagePreference(newLang.code));
+      unawaited(_saveCurrencyCountryPreference(country.code));
+
+      if (!_isMuted) {
+        unawaited(
+          _speechService.speakText(
+            '${country.spokenName} selected. Language: ${newLang.spokenConfirm}',
+            language: newLang.code,
+            interrupt: true,
+          ),
+        );
+      }
+      debugPrint('[POPUP-FLIP] Confirmed country=${country.name}, lang=${newLang.code}, flipped back to Language Selection');
+    }
+  }
+
+  DateTime? _lastPopupVolUpPress;
+  DateTime? _lastPopupVolDownPress;
+
+  void _onPopupVolumeUpPressed({int keyAgeMs = 0}) {
+    final now = DateTime.now();
+    if (_lastPopupVolUpPress != null &&
+        now.difference(_lastPopupVolUpPress!).inMilliseconds <= 450) {
+      _lastPopupVolUpPress = null;
+      _handlePopupDoublePress();
+      return;
+    }
+    _lastPopupVolUpPress = now;
+    _navigateLanguageUp(keyAgeMs: keyAgeMs);
+  }
+
+  void _onPopupVolumeDownPressed({int keyAgeMs = 0}) {
+    final now = DateTime.now();
+    if (_lastPopupVolDownPress != null &&
+        now.difference(_lastPopupVolDownPress!).inMilliseconds <= 450) {
+      _lastPopupVolDownPress = null;
+      _handlePopupDoublePress();
+      return;
+    }
+    _lastPopupVolDownPress = now;
+    _navigateLanguageDown(keyAgeMs: keyAgeMs);
   }
 
   void _closeLanguagePopup({bool announce = false}) {
@@ -1432,38 +1551,62 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _navigateLanguageUp({int keyAgeMs = 0}) {
     final sw = Stopwatch()..start();
-    final selected = _languageController.navigateUp(
-      isMuted: _isMuted,
-      keyAgeMs: keyAgeMs,
-    );
-    setState(() {
-      _currencyLanguage = selected.code;
-      _syncCurrencyRegionForLanguage(selected.code);
-    });
-    sw.stop();
-    HapticFeedback.selectionClick();
-    _resetLanguagePopupTimer();
-    debugPrint(
-      '[TTS-SEL-UI] dir=up lang=${selected.code} gen=${_languageController.announcementGenerationId} keyAgeMs=$keyAgeMs stateUpdateMs=${sw.elapsedMilliseconds}',
-    );
+    if (_languageController.popupFace == PopupFace.country) {
+      final selectedCountry = _languageController.navigateCountryUp(
+        isMuted: _isMuted,
+        keyAgeMs: keyAgeMs,
+      );
+      setState(() {});
+      sw.stop();
+      HapticFeedback.selectionClick();
+      _resetLanguagePopupTimer();
+      debugPrint('[TTS-SEL-UI] dir=up country=${selectedCountry.name}');
+    } else {
+      final selected = _languageController.navigateUp(
+        isMuted: _isMuted,
+        keyAgeMs: keyAgeMs,
+      );
+      setState(() {
+        _currencyLanguage = selected.code;
+        _syncCurrencyRegionForLanguage(selected.code);
+      });
+      sw.stop();
+      HapticFeedback.selectionClick();
+      _resetLanguagePopupTimer();
+      debugPrint(
+        '[TTS-SEL-UI] dir=up lang=${selected.code} gen=${_languageController.announcementGenerationId} keyAgeMs=$keyAgeMs stateUpdateMs=${sw.elapsedMilliseconds}',
+      );
+    }
   }
 
   void _navigateLanguageDown({int keyAgeMs = 0}) {
     final sw = Stopwatch()..start();
-    final selected = _languageController.navigateDown(
-      isMuted: _isMuted,
-      keyAgeMs: keyAgeMs,
-    );
-    setState(() {
-      _currencyLanguage = selected.code;
-      _syncCurrencyRegionForLanguage(selected.code);
-    });
-    sw.stop();
-    HapticFeedback.selectionClick();
-    _resetLanguagePopupTimer();
-    debugPrint(
-      '[TTS-SEL-UI] dir=down lang=${selected.code} gen=${_languageController.announcementGenerationId} keyAgeMs=$keyAgeMs stateUpdateMs=${sw.elapsedMilliseconds}',
-    );
+    if (_languageController.popupFace == PopupFace.country) {
+      final selectedCountry = _languageController.navigateCountryDown(
+        isMuted: _isMuted,
+        keyAgeMs: keyAgeMs,
+      );
+      setState(() {});
+      sw.stop();
+      HapticFeedback.selectionClick();
+      _resetLanguagePopupTimer();
+      debugPrint('[TTS-SEL-UI] dir=down country=${selectedCountry.name}');
+    } else {
+      final selected = _languageController.navigateDown(
+        isMuted: _isMuted,
+        keyAgeMs: keyAgeMs,
+      );
+      setState(() {
+        _currencyLanguage = selected.code;
+        _syncCurrencyRegionForLanguage(selected.code);
+      });
+      sw.stop();
+      HapticFeedback.selectionClick();
+      _resetLanguagePopupTimer();
+      debugPrint(
+        '[TTS-SEL-UI] dir=down lang=${selected.code} gen=${_languageController.announcementGenerationId} keyAgeMs=$keyAgeMs stateUpdateMs=${sw.elapsedMilliseconds}',
+      );
+    }
   }
 
   String _currentCurrencyLanguageLabel() {
@@ -1644,6 +1787,7 @@ class _CameraScreenState extends State<CameraScreen>
                   detections: _currentDetections,
                   imageWidth: _feedWidth,
                   imageHeight: _feedHeight,
+                  currencySymbol: _currencyRegionController.symbol,
                 ),
               ),
             ),
@@ -2056,25 +2200,61 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Widget _buildLanguageSelectorPopup() {
+    final face = _languageController.popupFace;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _resetLanguagePopupTimer(),
+      onDoubleTap: () => _handlePopupDoublePress(),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        transitionBuilder: (child, animation) {
+          final rotate = Tween<double>(begin: math.pi, end: 0.0).animate(animation);
+          return AnimatedBuilder(
+            animation: rotate,
+            builder: (context, child) {
+              final isUnder = (ValueKey(face) != child?.key);
+              var tilt = ((animation.value - 0.5).abs() - 0.5) * 0.003;
+              tilt *= isUnder ? -1.0 : 1.0;
+              final value = isUnder ? math.min(rotate.value, math.pi / 2) : rotate.value;
+              return Transform(
+                transform: Matrix4.rotationY(value)..setEntry(3, 0, tilt),
+                alignment: Alignment.center,
+                child: child,
+              );
+            },
+            child: child,
+          );
+        },
+        child: face == PopupFace.language
+            ? _buildLanguageFace(key: const ValueKey(PopupFace.language))
+            : _buildCountryFace(key: const ValueKey(PopupFace.country)),
+      ),
+    );
+  }
+
+  Widget _buildLanguageFace({Key? key}) {
+    final country = _languageController.currentCountry;
+    final langs = _languageController.availableLanguages;
     return Semantics(
+      key: key,
       label:
-          'Currency voice language selector. ${_currentCurrencyLanguageLabel()} selected. Use Volume Up or Down to select.',
+          'Currency voice language selector for ${country.name}. ${_currentCurrencyLanguageLabel()} selected. Use Volume Up or Down to select. Double press to change country.',
       liveRegion: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
-            width: 236,
+            width: 252,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.68),
+              color: Colors.black.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
-                  blurRadius: 16,
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
@@ -2087,36 +2267,52 @@ class _CameraScreenState extends State<CameraScreen>
                   children: [
                     const Icon(
                       Icons.record_voice_over_rounded,
-                      color: Colors.white70,
-                      size: 15,
+                      color: Color(0xFF00E676),
+                      size: 16,
                     ),
                     const SizedBox(width: 6),
-                    const Text(
-                      'Currency Voice',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
+                    Expanded(
+                      child: Text(
+                        'Voice · ${country.flag} ${country.name}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                for (final lang in kCurrencyLanguages) ...[
-                  _buildLanguageOptionRow(
-                    label: lang.label,
-                    selected: _currencyLanguage == lang.code,
+                const SizedBox(height: 10),
+                for (final lang in langs) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      _languageController.setSelectedCode(lang.code);
+                      setState(() {
+                        _currencyLanguage = lang.code;
+                        _syncCurrencyRegionForLanguage(lang.code);
+                      });
+                      _resetLanguagePopupTimer();
+                    },
+                    child: _buildLanguageOptionRow(
+                      label: lang.label,
+                      selected: _currencyLanguage == lang.code,
+                    ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                 ],
                 const SizedBox(height: 4),
                 const Text(
-                  'Use Volume Up/Down · Auto-closes in 4s',
+                  'Vol Up/Down to navigate\nDouble-press for Countries · 4s',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white60,
-                    fontSize: 11,
+                    fontSize: 10.5,
+                    height: 1.25,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -2124,6 +2320,163 @@ class _CameraScreenState extends State<CameraScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCountryFace({Key? key}) {
+    final selectedCountryCode = _languageController.selectedCountryCode;
+    return Semantics(
+      key: key,
+      label:
+          'Country region selector. ${_languageController.currentCountry.name} selected. Use Volume Up or Down to select country. Double press to confirm.',
+      liveRegion: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            width: 252,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.4)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.public_rounded,
+                      color: Color(0xFF00E676),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'Select Region',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                for (final country in kCurrencyCountries) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      _languageController.setCountry(country.code);
+                      setState(() {});
+                      _resetLanguagePopupTimer();
+                      if (!_isMuted) {
+                        unawaited(
+                          _speechService.speakText(
+                            country.spokenName,
+                            language: 'en-IN',
+                            interrupt: true,
+                          ),
+                        );
+                      }
+                    },
+                    child: _buildCountryOptionRow(
+                      flag: country.flag,
+                      name: country.name,
+                      subtitle: country.code == 'IN'
+                          ? 'English, ಕನ್ನಡ, हिन्दी'
+                          : 'Bisaya (Cebuano)',
+                      selected: selectedCountryCode == country.code,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                const SizedBox(height: 4),
+                const Text(
+                  'Vol Up/Down to navigate\nDouble-press to confirm · Flips in 4s',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 10.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCountryOptionRow({
+    required String flag,
+    required String name,
+    required String subtitle,
+    required bool selected,
+  }) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: selected
+            ? Colors.white.withValues(alpha: 0.22)
+            : Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: selected
+              ? const Color(0xFF00E676).withValues(alpha: 0.75)
+              : Colors.white.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(flag, style: const TextStyle(fontSize: 18)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  name,
+                  style: TextStyle(
+                    color: selected ? Colors.white : Colors.white70,
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: selected ? Colors.white70 : Colors.white38,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (selected)
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Color(0xFF00E676),
+              size: 16,
+            ),
+        ],
       ),
     );
   }
