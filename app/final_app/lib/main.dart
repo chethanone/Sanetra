@@ -137,6 +137,7 @@ class _CameraScreenState extends State<CameraScreen>
     onSelectorTimeout: () => _closeLanguagePopup(announce: true),
     onCountrySelectorTimeout: () {
       if (mounted && _showLanguagePopup && _languageController.popupFace == PopupFace.country) {
+        _flipDirection = 1.0;
         setState(() {
           _languageController.setPopupFace(PopupFace.language);
         });
@@ -1433,6 +1434,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   double _popupDragDistanceX = 0.0;
+  double _flipDirection = -1.0;
 
   void _onPopupDragStart(DragStartDetails details) {
     _popupDragDistanceX = 0.0;
@@ -1463,6 +1465,7 @@ class _CameraScreenState extends State<CameraScreen>
 
     // Swipe left from Voice page flips to Country page
     if (_languageController.popupFace == PopupFace.language) {
+      _flipDirection = -1.0;
       HapticFeedback.mediumImpact();
       setState(() {
         _languageController.setPopupFace(PopupFace.country);
@@ -1472,7 +1475,7 @@ class _CameraScreenState extends State<CameraScreen>
       if (!_isMuted) {
         unawaited(
           _speechService.speakText(
-            'Country selection. ${country.spokenName} selected.',
+            country.spokenName,
             language: 'en-IN',
             interrupt: true,
           ),
@@ -1488,6 +1491,7 @@ class _CameraScreenState extends State<CameraScreen>
 
     // Swipe right from Country page confirms country and flips back to Voice page
     if (_languageController.popupFace == PopupFace.country) {
+      _flipDirection = 1.0;
       HapticFeedback.mediumImpact();
       final country = _languageController.currentCountry;
       final newLang = _languageController.confirmCountrySelection();
@@ -1503,7 +1507,7 @@ class _CameraScreenState extends State<CameraScreen>
       if (!_isMuted) {
         unawaited(
           _speechService.speakText(
-            '${country.spokenName} selected. Language: ${newLang.spokenConfirm}',
+            '${country.spokenName}. ${newLang.spokenConfirm}',
             language: newLang.code,
             interrupt: true,
           ),
@@ -1585,6 +1589,15 @@ class _CameraScreenState extends State<CameraScreen>
       sw.stop();
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
+      if (!_isMuted) {
+        unawaited(
+          _speechService.speakText(
+            selectedCountry.spokenName,
+            language: 'en-IN',
+            interrupt: true,
+          ),
+        );
+      }
       debugPrint('[TTS-SEL-UI] dir=up country=${selectedCountry.name}');
     } else {
       final selected = _languageController.navigateUp(
@@ -1615,6 +1628,15 @@ class _CameraScreenState extends State<CameraScreen>
       sw.stop();
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
+      if (!_isMuted) {
+        unawaited(
+          _speechService.speakText(
+            selectedCountry.spokenName,
+            language: 'en-IN',
+            interrupt: true,
+          ),
+        );
+      }
       debugPrint('[TTS-SEL-UI] dir=down country=${selectedCountry.name}');
     } else {
       final selected = _languageController.navigateDown(
@@ -2237,23 +2259,34 @@ class _CameraScreenState extends State<CameraScreen>
       onHorizontalDragUpdate: _onPopupDragUpdate,
       onHorizontalDragEnd: _onPopupDragEnd,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        transitionBuilder: (child, animation) {
-          final rotate = Tween<double>(begin: math.pi, end: 0.0).animate(animation);
+        duration: const Duration(milliseconds: 380),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
+          return Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          );
+        },
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          final isEntering = (child.key == ValueKey(_languageController.popupFace));
           return AnimatedBuilder(
-            animation: rotate,
-            builder: (context, child) {
-              final isUnder = (ValueKey(face) != child?.key);
-              var tilt = ((animation.value - 0.5).abs() - 0.5) * 0.003;
-              tilt *= isUnder ? -1.0 : 1.0;
-              final value = isUnder ? math.min(rotate.value, math.pi / 2) : rotate.value;
+            animation: animation,
+            builder: (context, _) {
+              final double angle = isEntering
+                  ? -_flipDirection * (1.0 - animation.value) * (math.pi / 2)
+                  : _flipDirection * (1.0 - animation.value) * (math.pi / 2);
               return Transform(
-                transform: Matrix4.rotationY(value)..setEntry(3, 0, tilt),
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0015)
+                  ..rotateY(angle),
                 alignment: Alignment.center,
                 child: child,
               );
             },
-            child: child,
           );
         },
         child: face == PopupFace.language
@@ -2304,7 +2337,7 @@ class _CameraScreenState extends State<CameraScreen>
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Voice · ${country.flag} ${country.name}',
+                        'Voice · ${country.name}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -2395,7 +2428,7 @@ class _CameraScreenState extends State<CameraScreen>
                     const SizedBox(width: 6),
                     const Expanded(
                       child: Text(
-                        'Select Region',
+                        'Select Country',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -2425,7 +2458,6 @@ class _CameraScreenState extends State<CameraScreen>
                       }
                     },
                     child: _buildCountryOptionRow(
-                      flag: country.flag,
                       name: country.name,
                       subtitle: country.code == 'IN'
                           ? 'English, ಕನ್ನಡ, हिन्दी'
@@ -2455,14 +2487,13 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Widget _buildCountryOptionRow({
-    required String flag,
     required String name,
     required String subtitle,
     required bool selected,
   }) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 140),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: selected
             ? Colors.white.withValues(alpha: 0.22)
@@ -2476,8 +2507,6 @@ class _CameraScreenState extends State<CameraScreen>
       ),
       child: Row(
         children: [
-          Text(flag, style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2491,11 +2520,12 @@ class _CameraScreenState extends State<CameraScreen>
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: TextStyle(
                     color: selected ? Colors.white70 : Colors.white38,
-                    fontSize: 10,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -2505,7 +2535,12 @@ class _CameraScreenState extends State<CameraScreen>
             const Icon(
               Icons.check_circle_rounded,
               color: Color(0xFF00E676),
-              size: 16,
+              size: 18,
+            ),
+        ],
+      ),
+    );
+  }
             ),
         ],
       ),

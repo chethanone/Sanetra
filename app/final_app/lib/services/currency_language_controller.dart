@@ -66,7 +66,7 @@ const List<CurrencyCountryOption> kCurrencyCountries = [
     code: 'IN',
     name: 'India',
     spokenName: 'India',
-    flag: '🇮🇳',
+    flag: '',
     languages: kIndianLanguages,
     defaultLanguage: 'en-IN',
   ),
@@ -74,7 +74,7 @@ const List<CurrencyCountryOption> kCurrencyCountries = [
     code: 'PH',
     name: 'Philippines',
     spokenName: 'Philippines',
-    flag: '🇵🇭',
+    flag: '',
     languages: kPhilippineLanguages,
     defaultLanguage: 'ceb-PH',
   ),
@@ -295,27 +295,15 @@ class CurrencyLanguageController {
     if (stop != null) await stop();
     if (epoch != _announcementEpoch) return;
 
-    final preempt = onPreemptSpeak;
-    if (preempt != null) {
+    final speak = onSpeak;
+    if (speak != null) {
       unawaited(
-        preempt(
+        speak(
           country.spokenName,
           language: 'en-IN',
-          generationId: epoch,
-          keyAgeMs: keyAgeMs,
+          interrupt: true,
         ),
       );
-    } else {
-      final speak = onSpeak;
-      if (speak != null) {
-        unawaited(
-          speak(
-            country.spokenName,
-            language: 'en-IN',
-            interrupt: true,
-          ),
-        );
-      }
     }
   }
 
