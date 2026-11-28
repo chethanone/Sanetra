@@ -49,16 +49,30 @@ class PhpCurrencySpeechFormatter {
     if (upper == 'PHP_OLD_DEMONETIZED') {
       return 'karaang kwarta nga dili na magamit';
     }
+
+    final amountWords = formatSentimoAmountCebuano(sentimo);
+    final String prefix;
+    if (count == 1) {
+      if (amountWords.startsWith('usa ka ')) {
+        prefix = amountWords;
+      } else {
+        prefix = 'usa ka $amountWords';
+      }
+    } else {
+      if (amountWords == 'usa ka piso') {
+        prefix = '$countWords ka piso';
+      } else {
+        prefix = '$countWords ka $amountWords';
+      }
+    }
+
     if (upper.startsWith('PHP_COIN_')) {
-      final amountWords = formatSentimoAmountCebuano(sentimo);
-      return '$countWords ka $amountWords nga sensilyo';
+      return '$prefix nga sensilyo';
     }
     if (upper.startsWith('PHP_POLYMER_')) {
-      final amountWords = formatSentimoAmountCebuano(sentimo);
-      return '$countWords ka $amountWords nga polymer nga papel';
+      return '$prefix nga polymer nga papel';
     }
-    final amountWords = formatSentimoAmountCebuano(sentimo);
-    return '$countWords ka $amountWords nga papel';
+    return '$prefix nga papel';
   }
 
   static String _capitalize(String s) =>
@@ -110,6 +124,11 @@ class PhpCurrencySpeechFormatter {
         return 'Dili kini kwarta sa Pilipinas. Palihug ipakita ang kwarta nga piso.';
       }
       if (assessment.status == AnnouncementSafetyStatus.conflictingOrUncertain) {
+        if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
+            assessment.reasons.contains('UNCERTAIN_COUNT') ||
+            assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {
+          return 'Dili klaro o nagpatong ang mga kwarta. Palihug ibulag kini ug sulayi pag-usab.';
+        }
         return 'Dili sigurado ang kantidad sa kwarta. Palihug usba ang suga o anggulo ug sulayi pag-usab.';
       }
       return 'Walay kwarta sa Pilipinas nga nakita. Palihug ipaduol pa gamay.';

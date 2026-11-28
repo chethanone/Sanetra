@@ -150,7 +150,7 @@ void main() {
         PhpCurrencySpeechFormatter.formatAssessmentPhp(
           _phpAssessment([_det('PHP_POLYMER_100', 100)]),
         ),
-        'Usa ka usa ka gatos ka piso nga polymer nga papel.',
+        'Usa ka gatos ka piso nga polymer nga papel.',
       );
 
       // 2. One ₱100 paper note
@@ -158,7 +158,7 @@ void main() {
         PhpCurrencySpeechFormatter.formatAssessmentPhp(
           _phpAssessment([_det('PHP_PAPER_100', 100)]),
         ),
-        'Usa ka usa ka gatos ka piso nga papel.',
+        'Usa ka gatos ka piso nga papel.',
       );
 
       // 3. One ₱500 + two ₱100 (paper + polymer) = ₱700 (no double counting)

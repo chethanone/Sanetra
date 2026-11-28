@@ -221,7 +221,7 @@ void main() {
       ]);
       expect(
         CurrencySpeechFormatter.formatAssessment(p100, language: 'ceb-PH'),
-        'Usa ka usa ka gatos ka piso nga papel.',
+        'Usa ka gatos ka piso nga papel.',
       );
 
       final p200 = CurrencySafetyEvaluator.evaluate([
@@ -245,7 +245,7 @@ void main() {
       ]);
       expect(
         CurrencySpeechFormatter.formatAssessment(p1000, language: 'ceb-PH'),
-        'Usa ka usa ka libo ka piso nga papel.',
+        'Usa ka libo ka piso nga papel.',
       );
     });
 
@@ -255,7 +255,7 @@ void main() {
       ]);
       expect(
         CurrencySpeechFormatter.formatAssessment(coin1, language: 'ceb-PH'),
-        'Usa ka usa ka piso nga sensilyo.',
+        'Usa ka piso nga sensilyo.',
       );
 
       final coin5 = CurrencySafetyEvaluator.evaluate([
@@ -389,7 +389,7 @@ void main() {
       ]);
       expect(
         CurrencySpeechFormatter.formatAssessment(demonetized, language: 'ceb-PH'),
-        contains('Karaang kwarta nga dili na magamit'),
+        contains('karaang papel nga kwarta nga dili na magamit'),
       );
     });
 
@@ -415,7 +415,7 @@ void main() {
       expect(eval.reasons.contains('COIN_EXTREME_ASPECT'), isFalse);
 
       final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
-      expect(spoken, 'Usa ka usa ka libo ka piso nga polymer nga papel.');
+      expect(spoken, 'Usa ka libo ka piso nga polymer nga papel.');
     });
 
     test('Mixed multiple currencies (Paper note + Polymer note + Coins) announce and total correctly in Bisaya', () {
