@@ -95,6 +95,7 @@ class _CameraScreenState extends State<CameraScreen>
               text,
               language: language,
               interrupt: interrupt,
+              allowDuringSelector: true,
             ),
         onPreemptSpeak:
             (
@@ -1473,13 +1474,7 @@ class _CameraScreenState extends State<CameraScreen>
       });
       final country = _languageController.currentCountry;
       if (!_isMuted) {
-        unawaited(
-          _speechService.speakText(
-            country.spokenName,
-            language: 'en-IN',
-            interrupt: true,
-          ),
-        );
+        unawaited(_speechService.speakCountry(country.spokenName));
       }
       debugPrint('[POPUP-SWIPE] Swiped left: flipped to Country Selection (${country.name})');
     }
@@ -1510,6 +1505,7 @@ class _CameraScreenState extends State<CameraScreen>
             '${country.spokenName}. ${newLang.spokenConfirm}',
             language: newLang.code,
             interrupt: true,
+            allowDuringSelector: true,
           ),
         );
       }
@@ -1590,13 +1586,7 @@ class _CameraScreenState extends State<CameraScreen>
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
       if (!_isMuted) {
-        unawaited(
-          _speechService.speakText(
-            selectedCountry.spokenName,
-            language: 'en-IN',
-            interrupt: true,
-          ),
-        );
+        unawaited(_speechService.speakCountry(selectedCountry.spokenName));
       }
       debugPrint('[TTS-SEL-UI] dir=up country=${selectedCountry.name}');
     } else {
@@ -1629,13 +1619,7 @@ class _CameraScreenState extends State<CameraScreen>
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
       if (!_isMuted) {
-        unawaited(
-          _speechService.speakText(
-            selectedCountry.spokenName,
-            language: 'en-IN',
-            interrupt: true,
-          ),
-        );
+        unawaited(_speechService.speakCountry(selectedCountry.spokenName));
       }
       debugPrint('[TTS-SEL-UI] dir=down country=${selectedCountry.name}');
     } else {
@@ -2448,13 +2432,7 @@ class _CameraScreenState extends State<CameraScreen>
                       setState(() {});
                       _resetLanguagePopupTimer();
                       if (!_isMuted) {
-                        unawaited(
-                          _speechService.speakText(
-                            country.spokenName,
-                            language: 'en-IN',
-                            interrupt: true,
-                          ),
-                        );
+                        unawaited(_speechService.speakCountry(country.spokenName));
                       }
                     },
                     child: _buildCountryOptionRow(

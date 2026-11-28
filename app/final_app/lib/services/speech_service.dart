@@ -812,6 +812,18 @@ class SpeechService {
     return chunks;
   }
 
+  /// Speak a country name in the selector UI, immediately interrupting prior speech.
+  Future<void> speakCountry(String countryName) async {
+    final cleaned = countryName.trim();
+    if (cleaned.isEmpty) return;
+    await speakText(
+      cleaned,
+      language: 'en-IN',
+      interrupt: true,
+      allowDuringSelector: true,
+    );
+  }
+
   /// Speak a single utterance in [language], cancelling any prior speech when
   /// [interrupt] is true, or skipping when [interrupt] is false and already speaking.
   Future<void> speakText(
@@ -819,10 +831,11 @@ class SpeechService {
     String language = 'en-IN',
     bool interrupt = true,
     List<String>? bisayaClips,
+    bool allowDuringSelector = false,
   }) async {
-    if (_isSelectorOpen) return;
+    if (_isSelectorOpen && !allowDuringSelector) return;
     await initialize();
-    if (!_initialized || _isSelectorOpen) return;
+    if (!_initialized || (_isSelectorOpen && !allowDuringSelector)) return;
 
     final cleaned = text.trim();
     if (cleaned.isEmpty) return;
@@ -850,7 +863,7 @@ class SpeechService {
     }
 
     await _enqueue(() async {
-      if (myEpoch != _speechEpoch || _isSelectorOpen) return;
+      if (myEpoch != _speechEpoch || (_isSelectorOpen && !allowDuringSelector)) return;
       if (!interrupt && _isSpeaking) return;
 
       try {
