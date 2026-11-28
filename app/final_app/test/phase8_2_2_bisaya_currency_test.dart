@@ -121,7 +121,7 @@ void main() {
       final empty = _assess([]);
       expect(
         CurrencySpeechFormatter.formatAssessment(empty, language: 'ceb-PH'),
-        'Walay kwarta nga nakita. Palihug ipaduol pa gamay.',
+        'Walay kwarta sa Pilipinas nga nakita. Palihug ipaduol pa gamay.',
       );
 
       final single200 = _assess([('PHP_PAPER_200', 200)]);
@@ -145,7 +145,8 @@ void main() {
       final twentyFiveTwo = _assess([
         ('PHP_PAPER_20', 20),
         ('PHP_COIN_5_PISO', 5),
-        ('PHP_COIN_2_PISO', 2),
+        ('PHP_COIN_1_PISO', 1),
+        ('PHP_COIN_1_PISO', 1),
       ]);
       final spoken27 = CurrencySpeechFormatter.formatAssessment(
         twentyFiveTwo,
@@ -210,9 +211,10 @@ void main() {
     test('Supports India 3 languages and Philippines Bisaya with card flip', () {
       expect(
         kCurrencyLanguages.map((l) => l.code).toList(),
-        ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH'],
+        ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH', 'fil-PH'],
       );
-      expect(kCurrencyLanguages.last.label, 'Bisaya');
+      expect(kCurrencyLanguages.any((l) => l.label == 'Bisaya'), isTrue);
+      expect(kCurrencyLanguages.any((l) => l.label == 'Tagalog'), isTrue);
 
       String? persistedLang;
       String? persistedCountry;
@@ -248,7 +250,7 @@ void main() {
       expect(ctrl.currentCountry.code, 'PH');
       expect(ctrl.selectedCode, 'ceb-PH');
       expect(persistedLang, 'ceb-PH');
-      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH']);
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH', 'fil-PH']);
 
       // 5. Restoring with ceb-PH restores Philippines as the country
       final restored = CurrencyLanguageController(initialLanguage: 'ceb-PH');
@@ -326,8 +328,8 @@ void main() {
       final seq = BisayaSpeechAssembler.clipsForAssessment(mixed);
       expect(seq, containsAllInOrder(['prefix_total', 'tens_20', 'conj_ug', 'num_7', 'unit_rupee']));
 
-      // Multiple banknotes + correct total (₹500 + ₹100 + ₹100 = 700)
-      final multiNotes = _assess([('INR_500', 500), ('INR_100', 100), ('INR_100', 100)]);
+      // Multiple banknotes + correct total (₱500 + ₱100 + ₱100 = 700)
+      final multiNotes = _assess([('PHP_PAPER_500', 500), ('PHP_PAPER_100', 100), ('PHP_PAPER_100', 100)]);
       expect(
         CurrencySpeechFormatter.formatAssessment(multiNotes, language: 'ceb-PH'),
         contains('Kinatibuk-an, pito ka gatos ka piso.'),

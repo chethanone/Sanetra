@@ -2,6 +2,7 @@ import 'bisaya_number_normalizer.dart';
 import 'currency_model_service.dart';
 import 'currency_safety_evaluator.dart';
 import 'kannada_number_normalizer.dart';
+import 'tagalog_currency_speech_formatter.dart';
 
 /// Formats [CurrencySafetyAssessment] objects into natural, unambiguous speech
 /// in English (`en-IN`), Kannada (`kn-IN`), and Hindi (`hi-IN`).
@@ -390,6 +391,9 @@ class CurrencySpeechFormatter {
         return formatAssessmentHindi(assessment);
       case 'ceb-PH':
         return BisayaNumberNormalizer.formatAssessmentBisaya(assessment);
+      case 'fil-PH':
+      case 'tl-PH':
+        return TagalogCurrencySpeechFormatter.formatAssessmentTagalog(assessment);
       case 'en-IN':
       default:
         return formatAssessmentEnglish(assessment);
@@ -405,6 +409,9 @@ class CurrencySpeechFormatter {
         return 'कोई मुद्रा नहीं मिली। कृपया पास लाएँ।';
       case 'ceb-PH':
         return 'Walay kwarta nga nakita. Palihug ipaduol pa gamay.';
+      case 'fil-PH':
+      case 'tl-PH':
+        return 'Walang nakitang pera ng Pilipinas. Pakisuyong ilapit nang kaunti.';
       case 'en-IN':
       default:
         return 'No currency detected. Please hold closer.';

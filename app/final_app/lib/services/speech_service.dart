@@ -322,20 +322,12 @@ class SpeechService {
         }
       }
 
-      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH']) {
+      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN', 'fil-PH']) {
         final avail = await _tts.isLanguageAvailable(lang);
-        var ok = (avail == true || avail == 1);
-        var searchLang = lang;
-        if (!ok && lang == 'ceb-PH') {
-          final filAvail = await _tts.isLanguageAvailable('fil-PH');
-          if (filAvail == true || filAvail == 1) {
-            ok = true;
-            searchLang = 'fil-PH';
-          }
-        }
+        final ok = (avail == true || avail == 1);
         _langAvailable[lang] = ok;
 
-        final best = selectBestVoice(searchLang, allVoices);
+        final best = selectBestVoice(lang, allVoices);
         if (best != null) {
           _selectedVoices[lang] = best;
         }
@@ -615,6 +607,20 @@ class SpeechService {
   Future<bool> _prepareLanguage(String lang) async {
     final normalized = (lang == 'unknown' || lang.isEmpty) ? 'en-IN' : lang;
 
+    if (normalized == 'ceb-PH') {
+      final ok = await _ensureBisayaInitialized();
+      if (!ok) {
+        debugPrint(
+          '[TTS-AUDIO] MISSING_OFFLINE_VOICE: ceb-PH is not available offline.',
+        );
+        return false;
+      }
+      _lastPreparedLang = 'ceb-PH';
+      _lastPreparedRate = 1.0;
+      _lastPreparedVoiceName = _selectedVoices['ceb-PH']?['name'] ?? 'recorded_pcm_clips';
+      return true;
+    }
+
     var avail = _langAvailable[normalized] ?? false;
 
     if (!avail) {
@@ -867,6 +873,9 @@ class SpeechService {
         if (myEpoch != _speechEpoch) return;
 
         if (!ok && language != 'en-IN') {
+          if (language == 'ceb-PH') {
+            return;
+          }
           final fallbackOk = await _prepareLanguage('en-IN');
           if (!fallbackOk || myEpoch != _speechEpoch) return;
           debugPrint(

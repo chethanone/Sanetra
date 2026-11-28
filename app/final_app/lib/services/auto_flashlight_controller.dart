@@ -45,6 +45,9 @@ class AutoFlashlightPhrases {
           return 'फ्लैशलाइट चालू है।';
         case 'ceb-PH':
           return 'Naka-on ang flashlight.';
+        case 'fil-PH':
+        case 'tl-PH':
+          return 'Bukas ang flashlight.';
         default:
           return 'Flashlight on.';
       }
@@ -56,6 +59,9 @@ class AutoFlashlightPhrases {
           return 'फ्लैशलाइट बंद है।';
         case 'ceb-PH':
           return 'Naka-off ang flashlight.';
+        case 'fil-PH':
+        case 'tl-PH':
+          return 'Patay ang flashlight.';
         default:
           return 'Flashlight off.';
       }

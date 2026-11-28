@@ -9,7 +9,9 @@ enum CurrencyRegion { inr, php }
 
 /// Resolve the active [CurrencyRegion] from a currency language code.
 CurrencyRegion currencyRegionForLanguage(String languageCode) {
-  return languageCode == 'ceb-PH' ? CurrencyRegion.php : CurrencyRegion.inr;
+  return (languageCode == 'ceb-PH' || languageCode == 'fil-PH' || languageCode == 'tl-PH')
+      ? CurrencyRegion.php
+      : CurrencyRegion.inr;
 }
 
 /// Currency symbol for [region].

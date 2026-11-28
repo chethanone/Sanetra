@@ -7,6 +7,8 @@ import 'package:vision_assistant/services/currency_safety_evaluator.dart';
 import 'package:vision_assistant/services/currency_speech_formatter.dart';
 import 'package:vision_assistant/services/mode_transition_controller.dart';
 import 'package:vision_assistant/services/php_currency_speech_formatter.dart';
+import 'package:vision_assistant/services/tagalog_currency_speech_formatter.dart';
+import 'package:vision_assistant/services/tagalog_number_normalizer.dart';
 
 CurrencyDetection _detPhp(
   String denom,
@@ -95,7 +97,13 @@ void main() {
       expect(returnFace, PopupFace.language);
       expect(ctrl.currentCountry.code, 'PH');
       expect(ctrl.selectedCode, 'ceb-PH');
-      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH']);
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH', 'fil-PH']);
+      expect(spoken.last, contains('Bisaya'));
+
+      // Philippines provides 2 options: Bisaya and Tagalog. Cycling navigates between them:
+      expect(ctrl.navigateDown().code, 'fil-PH');
+      expect(spoken.last, contains('Tagalog'));
+      expect(ctrl.navigateDown().code, 'ceb-PH');
       expect(spoken.last, contains('Bisaya'));
     });
 
@@ -132,7 +140,13 @@ void main() {
       expect(returnFace, PopupFace.language);
       expect(ctrl.currentCountry.code, 'PH');
       expect(ctrl.selectedCode, 'ceb-PH');
-      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH']);
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH', 'fil-PH']);
+      expect(spoken.last, contains('Bisaya'));
+
+      // Philippines provides 2 options: Bisaya and Tagalog. Cycling navigates between them:
+      expect(ctrl.navigateDown().code, 'fil-PH');
+      expect(spoken.last, contains('Tagalog'));
+      expect(ctrl.navigateDown().code, 'ceb-PH');
       expect(spoken.last, contains('Bisaya'));
     });
 
@@ -636,6 +650,219 @@ void main() {
 
       final spoken = CurrencySpeechFormatter.formatAssessment(eval, language: 'ceb-PH');
       expect(spoken, contains('Kinatibuk-an, lima ka gatos ug usa ka piso.'));
+    });
+  });
+
+  group('Phase 16: Philippine Currency Notes & Coins Mechanism in Tagalog (fil-PH)', () {
+    test('TagalogNumberNormalizer converts numbers and ligatures accurately', () {
+      expect(TagalogNumberNormalizer.numberToTagalogWords(1), 'isa');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(5), 'lima');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(10), 'sampu');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(20), 'dalawampu');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(25), "dalawampu't lima");
+      expect(TagalogNumberNormalizer.numberToTagalogWords(50), 'limampu');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(100), 'isang daan');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(200), 'dalawang daan');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(500), 'limang daan');
+      expect(TagalogNumberNormalizer.numberToTagalogWords(1000), 'isang libo');
+
+      expect(TagalogNumberNormalizer.withLigature('dalawa'), 'dalawang');
+      expect(TagalogNumberNormalizer.withLigature('lima'), 'limang');
+      expect(TagalogNumberNormalizer.withLigature('apat'), 'apat na');
+      expect(TagalogNumberNormalizer.withLigature('daan'), 'daang');
+    });
+
+    test('Tagalog sentimo amount formatting with exact integer math', () {
+      expect(
+        TagalogCurrencySpeechFormatter.formatSentimoAmountTagalog(25),
+        "dalawampu't limang sentimo",
+      );
+      expect(
+        TagalogCurrencySpeechFormatter.formatSentimoAmountTagalog(100),
+        'isang piso',
+      );
+      expect(
+        TagalogCurrencySpeechFormatter.formatSentimoAmountTagalog(125),
+        "isang piso at dalawampu't limang sentimo",
+      );
+      expect(
+        TagalogCurrencySpeechFormatter.formatSentimoAmountTagalog(50000),
+        'limang daang piso',
+      );
+    });
+
+    test('Formats single Philippine banknotes in Tagalog', () {
+      final p20 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_20', 20)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p20, language: 'fil-PH'),
+        'Dalawampung pisong papel.',
+      );
+
+      final p50 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_50', 50)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p50, language: 'fil-PH'),
+        'Isang limampung pisong papel.',
+      );
+
+      final p100 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_100', 100)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p100, language: 'fil-PH'),
+        'Isang daang pisong papel.',
+      );
+
+      final p200 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_200', 200)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p200, language: 'fil-PH'),
+        'Isang dalawang daang pisong papel.',
+      );
+
+      final p500 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_500', 500)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p500, language: 'fil-PH'),
+        'Isang limang daang pisong papel.',
+      );
+
+      final p1000 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_PAPER_1000', 1000)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(p1000, language: 'fil-PH'),
+        'Isang libong pisong papel.',
+      );
+    });
+
+    test('Formats Philippine polymer notes and coins in Tagalog', () {
+      final poly100 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_POLYMER_100', 100)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(poly100, language: 'fil-PH'),
+        'Isang daang pisong polymer na papel.',
+      );
+
+      final poly1000 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_POLYMER_1000', 1000)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(poly1000, language: 'fil-PH'),
+        'Isang libong pisong polymer na papel.',
+      );
+
+      final coin1 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_COIN_1_PISO', 1)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(coin1, language: 'fil-PH'),
+        'Isang pisong barya.',
+      );
+
+      final coin5 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_COIN_5_PISO', 5)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(coin5, language: 'fil-PH'),
+        'Isang limang pisong barya.',
+      );
+
+      final coin10 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_COIN_10_PISO', 10)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(coin10, language: 'fil-PH'),
+        'Isang sampung pisong barya.',
+      );
+
+      final coin20 = CurrencySafetyEvaluator.evaluate([_detPhp('PHP_COIN_20_PISO', 20)]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(coin20, language: 'fil-PH'),
+        'Dalawampung pisong barya.',
+      );
+    });
+
+    test('Multiple mixed Philippine notes and coins calculate exact confirmed total in Tagalog', () {
+      final mixed = CurrencySafetyEvaluator.evaluate([
+        _detPhp('PHP_PAPER_500', 500, slot: 0),
+        _detPhp('PHP_POLYMER_100', 100, slot: 1),
+        _detPhp('PHP_COIN_20_PISO', 20, slot: 2),
+        _detPhp('PHP_COIN_5_PISO', 5, slot: 3),
+      ]);
+
+      expect(mixed.status, AnnouncementSafetyStatus.confirmedMultiple);
+      expect(mixed.isTotalConfirmed, isTrue);
+
+      final spoken = CurrencySpeechFormatter.formatAssessment(mixed, language: 'fil-PH');
+      expect(spoken, contains('Kabuuan,'));
+      expect(spoken, contains('pisong papel'));
+      expect(spoken, contains('polymer na papel'));
+      expect(spoken, contains('pisong barya'));
+    });
+
+    test('Tagalog safety announcements match parity with Bisaya and Indian models', () {
+      // 1. Invalid
+      final invalidAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 0,
+        conflictingCount: 1,
+        hasUncertainCount: false,
+        reasons: const {'INVALID_CURRENCY_DETECTED'},
+        spokenMessage: 'Invalid',
+        bannerHeadline: 'INVALID',
+        bannerSubtitle: 'Invalid non-matching currency',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(invalidAssess, language: 'fil-PH'),
+        'Hindi wasto',
+      );
+
+      // 2. Unrecognised
+      final unrecogAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 1,
+        conflictingCount: 0,
+        hasUncertainCount: false,
+        reasons: const {'UNRECOGNISED_CURRENCY'},
+        spokenMessage: 'Unrecognised',
+        bannerHeadline: 'UNRECOGNISED',
+        bannerSubtitle: 'Unrecognised currency',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(unrecogAssess, language: 'fil-PH'),
+        'Hindi makilala ang pera. Hawakan nang maayos at subukang muli.',
+      );
+
+      // 3. Overlapping
+      final overlapAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 0,
+        conflictingCount: 2,
+        hasUncertainCount: false,
+        reasons: const {'OVERLAPPING_BANKNOTES'},
+        spokenMessage: 'Overlapping',
+        bannerHeadline: 'OVERLAPPING',
+        bannerSubtitle: 'Overlapping banknotes',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(overlapAssess, language: 'fil-PH'),
+        'Hindi malinaw o magkapatong ang mga pera. Pakisuyong paghiwa-hiwalayin ang mga ito at subukang muli.',
+      );
+
+      // 4. Demonetized note
+      final demonetized = CurrencySafetyEvaluator.evaluate([
+        _detPhp('PHP_OLD_DEMONETIZED', 0),
+      ]);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(demonetized, language: 'fil-PH'),
+        contains('lumang perang papel na hindi na maaaring gamitin'),
+      );
+
+      // 5. Empty prompt
+      expect(
+        CurrencySpeechFormatter.formatEmptyPrompt('fil-PH'),
+        'Walang nakitang pera ng Pilipinas. Pakisuyong ilapit nang kaunti.',
+      );
     });
   });
 }

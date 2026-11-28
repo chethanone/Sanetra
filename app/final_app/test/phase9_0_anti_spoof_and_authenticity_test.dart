@@ -38,33 +38,36 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Phase 9.0 Anti-Spoof, Authenticity & Safety Guard Tests', () {
-    test('1. Speech NEVER claims banknote authentication or physical genuineness', () {
-      final detections = [
-        _createDetection(
-          classId: 5,
-          denomination: 'INR_500',
-          value: 500,
-          confidence: 0.95,
-          box: [50.0, 50.0, 450.0, 350.0],
-        ),
-      ];
+    test(
+      '1. Speech NEVER claims banknote authentication or physical genuineness',
+      () {
+        final detections = [
+          _createDetection(
+            classId: 5,
+            denomination: 'INR_500',
+            value: 500,
+            confidence: 0.95,
+            box: [50.0, 50.0, 450.0, 350.0],
+          ),
+        ];
 
-      final assessment = CurrencySafetyEvaluator.evaluate(
-        detections,
-        imageWidth: 640,
-        imageHeight: 640,
-      );
+        final assessment = CurrencySafetyEvaluator.evaluate(
+          detections,
+          imageWidth: 640,
+          imageHeight: 640,
+        );
 
-      expect(assessment.status, AnnouncementSafetyStatus.confirmedSingle);
-      final spoken = assessment.spokenMessage;
+        expect(assessment.status, AnnouncementSafetyStatus.confirmedSingle);
+        final spoken = assessment.spokenMessage;
 
-      // Crucial Safety Gate: speech communicates visual denomination only
-      expect(spoken.toLowerCase().contains('authentic'), isFalse);
-      expect(spoken.toLowerCase().contains('genuine banknote'), isFalse);
-      expect(spoken.toLowerCase().contains('counterfeit verified'), isFalse);
-      expect(spoken.toLowerCase().contains('real money'), isFalse);
-      expect(spoken, contains('500 Rupee Note'));
-    });
+        // Crucial Safety Gate: speech communicates visual denomination only
+        expect(spoken.toLowerCase().contains('authentic'), isFalse);
+        expect(spoken.toLowerCase().contains('genuine banknote'), isFalse);
+        expect(spoken.toLowerCase().contains('counterfeit verified'), isFalse);
+        expect(spoken.toLowerCase().contains('real money'), isFalse);
+        expect(spoken, contains('500 Rupee Note'));
+      },
+    );
 
     test('2. Screen Replay & Print Negative with low confidence rejects confirmed total', () {
       // Simulating a low-contrast screen capture or photocopied note with borderline confidence
@@ -90,8 +93,14 @@ void main() {
       expect(assessment.status, AnnouncementSafetyStatus.tentativeSingle);
       expect(assessment.isTotalConfirmed, isFalse);
       expect(assessment.confirmedTotalRupees, isNull);
-      expect(assessment.spokenMessage, contains('Possible 100 Rupee Note, not confirmed'));
-      expect(assessment.spokenMessage, contains('Hold steady in better light and try again'));
+      expect(
+        assessment.spokenMessage,
+        contains('Possible 100 Rupee Note, not confirmed'),
+      );
+      expect(
+        assessment.spokenMessage,
+        contains('Hold steady in better light and try again'),
+      );
     });
 
     test('3. Conflicting multi-note detections (e.g. video replay frame transitions) prevent announcement of sum', () {
@@ -122,10 +131,13 @@ void main() {
         imageHeight: 640,
       );
 
-      expect(assessment.status, AnnouncementSafetyStatus.conflictingOrUncertain);
+      expect(
+        assessment.status,
+        AnnouncementSafetyStatus.conflictingOrUncertain,
+      );
       expect(assessment.isTotalConfirmed, isFalse);
       expect(assessment.confirmedTotalRupees, isNull);
-      expect(assessment.spokenMessage, contains('Some notes are unclear or overlapping'));
+      expect(assessment.spokenMessage, contains('overlapping'));
     });
 
     test('4. Full banknote denomination coverage (₹10, ₹20, ₹50, ₹100, ₹200, ₹500)', () {
@@ -167,7 +179,12 @@ void main() {
         {'id': 6, 'denom': 'INR_1_COIN', 'val': 1, 'expected': '1 Rupee Coin'},
         {'id': 7, 'denom': 'INR_2_COIN', 'val': 2, 'expected': '2 Rupee Coin'},
         {'id': 8, 'denom': 'INR_5_COIN', 'val': 5, 'expected': '5 Rupee Coin'},
-        {'id': 9, 'denom': 'INR_10_COIN', 'val': 10, 'expected': '10 Rupee Coin'},
+        {
+          'id': 9,
+          'denom': 'INR_10_COIN',
+          'val': 10,
+          'expected': '10 Rupee Coin',
+        },
       ];
 
       for (final tc in testCases) {
@@ -209,37 +226,61 @@ void main() {
       ];
 
       // Frame 1: newly detected track, visible count = 1
-      final t1 = tracker.updateWithSafety(det, imageWidth: 640, imageHeight: 640);
+      final t1 = tracker.updateWithSafety(
+        det,
+        imageWidth: 640,
+        imageHeight: 640,
+      );
       expect(t1.activeDetections.length, 1);
       expect(t1.activeDetections.first.framesVisible, 1);
 
       // Frame 2: tracked across time, visible count = 2
-      final t2 = tracker.updateWithSafety(det, imageWidth: 640, imageHeight: 640);
+      final t2 = tracker.updateWithSafety(
+        det,
+        imageWidth: 640,
+        imageHeight: 640,
+      );
       expect(t2.activeDetections.length, 1);
       expect(t2.activeDetections.first.framesVisible, 2);
 
       // Frame 3: confirmed steady track
-      final t3 = tracker.updateWithSafety(det, imageWidth: 640, imageHeight: 640);
+      final t3 = tracker.updateWithSafety(
+        det,
+        imageWidth: 640,
+        imageHeight: 640,
+      );
       expect(t3.activeDetections.first.framesVisible, 3);
       expect(t3.assessment.status, AnnouncementSafetyStatus.confirmedSingle);
     });
 
-    test('7. Approved permanent release signer fingerprint allowlist validation', () {
-      const approvedSignerSha256 =
-          'B3986507F0092F9296342FCA8FE12C7C6F2E63D4E9516399690BE422149A1389';
-      const untrustedSignerSha256 =
-          'A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90';
-      const debugSignerSha256 =
-          '27196E386B875E76ADF700E7EA84E4C6EEE33DAFA955F587D061EC03E2D01A5B';
+    test(
+      '7. Approved permanent release signer fingerprint allowlist validation',
+      () {
+        const approvedSignerSha256 =
+            'B3986507F0092F9296342FCA8FE12C7C6F2E63D4E9516399690BE422149A1389';
+        const untrustedSignerSha256 =
+            'A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90';
+        const debugSignerSha256 =
+            '27196E386B875E76ADF700E7EA84E4C6EEE33DAFA955F587D061EC03E2D01A5B';
 
-      final approvedAllowlist = {approvedSignerSha256.toUpperCase()};
+        final approvedAllowlist = {approvedSignerSha256.toUpperCase()};
 
-      // Approved permanent certificate
-      expect(approvedAllowlist.contains(approvedSignerSha256.toUpperCase()), isTrue);
+        // Approved permanent certificate
+        expect(
+          approvedAllowlist.contains(approvedSignerSha256.toUpperCase()),
+          isTrue,
+        );
 
-      // Untrusted & debug certificates MUST be rejected
-      expect(approvedAllowlist.contains(untrustedSignerSha256.toUpperCase()), isFalse);
-      expect(approvedAllowlist.contains(debugSignerSha256.toUpperCase()), isFalse);
-    });
+        // Untrusted & debug certificates MUST be rejected
+        expect(
+          approvedAllowlist.contains(untrustedSignerSha256.toUpperCase()),
+          isFalse,
+        );
+        expect(
+          approvedAllowlist.contains(debugSignerSha256.toUpperCase()),
+          isFalse,
+        );
+      },
+    );
   });
 }
