@@ -322,5 +322,192 @@ void main() {
       await controller.dispose();
       await controllerStream.close();
     });
+
+    test('Normal bright room: Front sensor shadowed (1.0 lux) but camera luma recognizable (85.0) stays OFF', () async {
+      var now = DateTime(2026, 11, 16, 8, 0, 0);
+      final torchCalls = <bool>[];
+      final controllerStream = StreamController<double>.broadcast();
+
+      final controller = AutoFlashlightController(
+        config: const AutoFlashlightConfig(
+          lightOnThresholdLux: 2.5,
+          lightOffThresholdLux: 8.0,
+          lowLightConfirmation: Duration(milliseconds: 1500),
+          brightLightConfirmation: Duration(milliseconds: 1500),
+          minimumStateHold: Duration(milliseconds: 2500),
+          reflectionHeadroomLux: 4.0,
+          maxReflectionBaselineLux: 18.0,
+          darkCameraLumaThreshold: 26.0,
+          brightCameraLumaThreshold: 75.0,
+          minRecognizableLumaThreshold: 35.0,
+        ),
+        onSetTorch: (enabled) async {
+          torchCalls.add(enabled);
+          return true;
+        },
+        onAnnounce: (text, {required language}) async {},
+        getSpeechLanguage: () => 'en-IN',
+        ambientLightStream: controllerStream.stream,
+        checkLightSensorAvailable: () async => true,
+        checkTorchAvailable: () async => true,
+        checkExternalTorchOn: () async => false,
+        now: () => now,
+      );
+
+      await controller.startMonitoring(RecognitionTorchMode.currency);
+
+      // Camera has bright normal room lighting (Y = 85.0)
+      for (var i = 0; i < 5; i++) {
+        controller.processCameraLuma(85.0);
+      }
+      // User's hand/head shadows the front ambient sensor down to 1.0 lux
+      for (var i = 0; i < 5; i++) {
+        controller.processLuxReading(1.0);
+      }
+      now = now.add(const Duration(seconds: 5));
+      controller.processLuxReading(1.0);
+      controller.processCameraLuma(85.0);
+      await Future<void>.delayed(Duration.zero);
+
+      // Must stay OFF because camera has plenty of light to recognize!
+      expect(torchCalls, isEmpty);
+      expect(controller.controllerOwnsTorch, isFalse);
+
+      await controller.dispose();
+      await controllerStream.close();
+    });
+
+    test('Too dark to recognize: Camera luma is dark (15.0) and sensor confirms low light -> turns ON', () async {
+      var now = DateTime(2026, 11, 16, 8, 0, 0);
+      final torchCalls = <bool>[];
+      final announcements = <String>[];
+      final controllerStream = StreamController<double>.broadcast();
+
+      final controller = AutoFlashlightController(
+        config: const AutoFlashlightConfig(
+          lightOnThresholdLux: 2.5,
+          lightOffThresholdLux: 8.0,
+          lowLightConfirmation: Duration(milliseconds: 1500),
+          brightLightConfirmation: Duration(milliseconds: 1500),
+          minimumStateHold: Duration(milliseconds: 2500),
+          reflectionHeadroomLux: 4.0,
+          maxReflectionBaselineLux: 18.0,
+          darkCameraLumaThreshold: 26.0,
+          brightCameraLumaThreshold: 75.0,
+          minRecognizableLumaThreshold: 35.0,
+        ),
+        onSetTorch: (enabled) async {
+          torchCalls.add(enabled);
+          return true;
+        },
+        onAnnounce: (text, {required language}) async => announcements.add(text),
+        getSpeechLanguage: () => 'en-IN',
+        ambientLightStream: controllerStream.stream,
+        checkLightSensorAvailable: () async => true,
+        checkTorchAvailable: () async => true,
+        checkExternalTorchOn: () async => false,
+        now: () => now,
+      );
+
+      await controller.startMonitoring(RecognitionTorchMode.currency);
+
+      // Pitch dark room: low camera luma (15.0) AND low ambient lux (1.0)
+      for (var i = 0; i < 5; i++) {
+        controller.processCameraLuma(15.0);
+        controller.processLuxReading(1.0);
+      }
+      now = now.add(const Duration(milliseconds: 1600));
+      controller.processCameraLuma(15.0);
+      controller.processLuxReading(1.0);
+      await Future<void>.delayed(Duration.zero);
+
+      // Turns ON because it is genuinely too dark to recognize
+      expect(torchCalls, [true]);
+      expect(controller.controllerOwnsTorch, isTrue);
+      expect(announcements, ['Flashlight on.']);
+
+      // Returning to normal bright room (lux = 18.0, Y = 80.0) -> turns OFF cleanly
+      now = now.add(const Duration(milliseconds: 2600)); // satisfy minimumStateHold
+      for (var i = 0; i < 5; i++) {
+        controller.processLuxReading(18.0);
+        controller.processCameraLuma(80.0);
+      }
+      now = now.add(const Duration(milliseconds: 1600)); // satisfy brightLightConfirmation
+      controller.processLuxReading(18.0);
+      controller.processCameraLuma(80.0);
+      await Future<void>.delayed(Duration.zero);
+
+      // Turns OFF in a normal bright room
+      expect(torchCalls, [true, false]);
+      expect(controller.controllerOwnsTorch, isFalse);
+      expect(announcements.last, 'Flashlight off.');
+
+      await controller.dispose();
+      await controllerStream.close();
+    });
+
+    test('Flashlight on: Pointing at white paper in pitch dark room stays ON without strobing', () async {
+      var now = DateTime(2026, 11, 16, 8, 0, 0);
+      final torchCalls = <bool>[];
+      final controllerStream = StreamController<double>.broadcast();
+
+      final controller = AutoFlashlightController(
+        config: const AutoFlashlightConfig(
+          lightOnThresholdLux: 2.5,
+          lightOffThresholdLux: 8.0,
+          lowLightConfirmation: Duration(milliseconds: 1500),
+          brightLightConfirmation: Duration(milliseconds: 1500),
+          minimumStateHold: Duration(milliseconds: 2500),
+          reflectionHeadroomLux: 4.0,
+          maxReflectionBaselineLux: 18.0,
+          darkCameraLumaThreshold: 26.0,
+          brightCameraLumaThreshold: 75.0,
+          minRecognizableLumaThreshold: 35.0,
+        ),
+        onSetTorch: (enabled) async {
+          torchCalls.add(enabled);
+          return true;
+        },
+        onAnnounce: (text, {required language}) async {},
+        getSpeechLanguage: () => 'en-IN',
+        ambientLightStream: controllerStream.stream,
+        checkLightSensorAvailable: () async => true,
+        checkTorchAvailable: () async => true,
+        checkExternalTorchOn: () async => false,
+        now: () => now,
+      );
+
+      await controller.startMonitoring(RecognitionTorchMode.currency);
+
+      // Turn ON in pitch dark
+      for (var i = 0; i < 5; i++) {
+        controller.processCameraLuma(12.0);
+        controller.processLuxReading(0.8);
+      }
+      now = now.add(const Duration(milliseconds: 1600));
+      controller.processCameraLuma(12.0);
+      controller.processLuxReading(0.8);
+      await Future<void>.delayed(Duration.zero);
+      expect(torchCalls, [true]);
+
+      // While torch is ON, user points camera at white paper:
+      // Camera luma jumps to 110 because of torch, but ambient sensor on front reads 1.0 (room is still dark)
+      now = now.add(const Duration(seconds: 4));
+      for (var i = 0; i < 5; i++) {
+        controller.processCameraLuma(110.0);
+        controller.processLuxReading(1.0);
+      }
+      now = now.add(const Duration(seconds: 5));
+      controller.processCameraLuma(110.0);
+      controller.processLuxReading(1.0);
+      await Future<void>.delayed(Duration.zero);
+
+      // Torch must stay ON (no strobe loop!)
+      expect(torchCalls, [true]);
+      expect(controller.controllerOwnsTorch, isTrue);
+
+      await controller.dispose();
+      await controllerStream.close();
+    });
   });
 }

@@ -228,10 +228,16 @@ class _CameraScreenState extends State<CameraScreen>
     _speechService = SpeechService();
     _autoFlashlightController = AutoFlashlightController(
       config: const AutoFlashlightConfig(
-        lightOnThresholdLux: 3.0,
-        lightOffThresholdLux: 10.0,
-        reflectionHeadroomLux: 5.0,
-        maxReflectionBaselineLux: 35.0,
+        lightOnThresholdLux: 2.5,
+        lightOffThresholdLux: 8.0,
+        lowLightConfirmation: Duration(milliseconds: 1500),
+        brightLightConfirmation: Duration(milliseconds: 1500),
+        minimumStateHold: Duration(milliseconds: 2500),
+        reflectionHeadroomLux: 4.0,
+        maxReflectionBaselineLux: 18.0,
+        darkCameraLumaThreshold: 26.0,
+        brightCameraLumaThreshold: 75.0,
+        minRecognizableLumaThreshold: 35.0,
       ),
       onSetTorch: _setTorchFromAutoController,
       onAnnounce: (text, {required language}) async {
@@ -684,6 +690,9 @@ class _CameraScreenState extends State<CameraScreen>
 
     try {
       await controller.startImageStream((CameraImage image) async {
+        // Feed live camera frame to auto-flashlight controller for real-time scene luminance check
+        _autoFlashlightController.processCameraImage(image);
+
         if (!_isLiveStreamActive ||
             _isProcessingFrame ||
             !_currencyModelReady) {

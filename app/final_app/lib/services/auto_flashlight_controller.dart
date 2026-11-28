@@ -18,6 +18,9 @@ class AutoFlashlightConfig {
     this.reflectionCalibrationWindow = const Duration(milliseconds: 1500),
     this.reflectionHeadroomLux = 25.0,
     this.maxReflectionBaselineLux = 120.0,
+    this.darkCameraLumaThreshold = 26.0,
+    this.brightCameraLumaThreshold = 75.0,
+    this.minRecognizableLumaThreshold = 35.0,
   });
 
   final double lightOnThresholdLux;
@@ -30,6 +33,9 @@ class AutoFlashlightConfig {
   final Duration reflectionCalibrationWindow;
   final double reflectionHeadroomLux;
   final double maxReflectionBaselineLux;
+  final double darkCameraLumaThreshold;
+  final double brightCameraLumaThreshold;
+  final double minRecognizableLumaThreshold;
 }
 
 class AutoFlashlightPhrases {
@@ -181,6 +187,7 @@ class AutoFlashlightController {
   final DateTime Function() _now;
 
   final List<double> _luxWindow = <double>[];
+  final List<double> _lumaWindow = <double>[];
   StreamSubscription<double>? _sensorSub;
   Timer? _confirmationTimer;
 
@@ -203,6 +210,9 @@ class AutoFlashlightController {
   double _postTorchReflectionLux = 0.0;
   double? _lastRawLux;
   double? _lastFilteredLux;
+  double? _lastRawLuma;
+  double? _lastFilteredLuma;
+  int _lastLumaSampleMs = 0;
 
   bool get isMonitoring => _isMonitoring;
   RecognitionTorchMode get activeMode => _activeMode;
@@ -213,6 +223,8 @@ class AutoFlashlightController {
   bool get isTorchAvailable => _torchAvailable;
   double? get lastRawLux => _lastRawLux;
   double? get lastFilteredLux => _lastFilteredLux;
+  double? get lastRawLuma => _lastRawLuma;
+  double? get lastFilteredLuma => _lastFilteredLuma;
   double get effectiveOffThresholdLux {
     if (_postTorchReflectionLux <= config.lightOnThresholdLux) {
       return config.lightOffThresholdLux;
@@ -306,6 +318,9 @@ class AutoFlashlightController {
     _lowLightSince = null;
     _brightLightSince = null;
     _luxWindow.clear();
+    _lumaWindow.clear();
+    _lastRawLuma = null;
+    _lastFilteredLuma = null;
 
     await _sensorSub?.cancel();
     _sensorSub = null;
@@ -314,6 +329,56 @@ class AutoFlashlightController {
       await _applyTorchTransition(targetEnabled: false, announce: announce);
     }
     debugPrint('[AUTO-FLASH] Stopped monitoring.');
+  }
+
+  /// Compute fast subsampled average luminance (0.0 to 255.0) from a camera image.
+  /// Safely extracts the Y (luma) plane with sub-millisecond overhead.
+  static double computeCameraLuma(dynamic image) {
+    try {
+      if (image == null) return 128.0;
+      final planes = image.planes;
+      if (planes == null || planes.isEmpty) return 128.0;
+      final bytes = planes[0].bytes;
+      if (bytes == null) return 128.0;
+      final int len = bytes.length;
+      if (len == 0) return 128.0;
+
+      final step = (len ~/ 256).clamp(1, 4096);
+      int sum = 0;
+      int count = 0;
+      for (int i = 0; i < len; i += step) {
+        sum += (bytes[i] as int);
+        count++;
+      }
+      return count > 0 ? sum / count : 128.0;
+    } catch (_) {
+      return 128.0;
+    }
+  }
+
+  /// Process a camera image stream frame to extract its scene luminance.
+  void processCameraImage(dynamic image) {
+    if (!_isMonitoring || _isDisposed) return;
+    final nowMs = _now().millisecondsSinceEpoch;
+    if (nowMs - _lastLumaSampleMs < 150) return;
+    _lastLumaSampleMs = nowMs;
+
+    final luma = computeCameraLuma(image);
+    processCameraLuma(luma);
+  }
+
+  /// Feed a camera luminance sample (0.0 to 255.0) directly.
+  void processCameraLuma(double rawLuma) {
+    if (!_isMonitoring || _isDisposed) return;
+    if (!rawLuma.isFinite || rawLuma < 0) return;
+
+    _lastRawLuma = rawLuma;
+    _lumaWindow.add(rawLuma);
+    if (_lumaWindow.length > config.medianWindowSize) {
+      _lumaWindow.removeAt(0);
+    }
+    _lastFilteredLuma = _computeMedian(_lumaWindow);
+    _evaluateLighting();
   }
 
   /// Feed a lux sample (used by the sensor stream and unit tests).
@@ -331,21 +396,46 @@ class AutoFlashlightController {
     if (_luxWindow.length > config.medianWindowSize) {
       _luxWindow.removeAt(0);
     }
-    final filtered = _computeMedian(_luxWindow);
-    _lastFilteredLux = filtered;
-
-    _evaluateLighting(filtered);
+    _lastFilteredLux = _computeMedian(_luxWindow);
+    _evaluateLighting();
   }
 
-  void _evaluateLighting(double filteredLux) {
+  void _evaluateLighting() {
     if (!_isMonitoring || _isDisposed) return;
     if (_manualTorchOverride || _externalTorchProtected) return;
 
     final currentTime = _now();
+    final lux = _lastFilteredLux;
+    final luma = _lastFilteredLuma;
 
     if (!_controllerOwnsTorch) {
       _brightLightSince = null;
-      if (filteredLux < config.lightOnThresholdLux) {
+
+      // Condition to turn ON:
+      // It must be genuinely too dark to recognize.
+      final bool isTooDark;
+      if (luma != null && lux != null) {
+        // Both signals available:
+        // If camera luma indicates the scene is already clearly visible and recognizable,
+        // it is NEVER too dark! (Prevents turning on when ambient sensor is shadowed in bright room).
+        if (luma >= config.minRecognizableLumaThreshold) {
+          isTooDark = false;
+        } else {
+          // Camera luma is low AND ambient sensor confirms low light
+          isTooDark = luma < config.darkCameraLumaThreshold &&
+              lux <= config.lightOnThresholdLux;
+        }
+      } else if (luma != null) {
+        // Only camera luma available
+        isTooDark = luma < config.darkCameraLumaThreshold;
+      } else if (lux != null) {
+        // Only ambient lux available
+        isTooDark = lux < config.lightOnThresholdLux;
+      } else {
+        isTooDark = false;
+      }
+
+      if (isTooDark) {
         _lowLightSince ??= currentTime;
         _scheduleOrTrigger(
           since: _lowLightSince!,
@@ -359,15 +449,31 @@ class AutoFlashlightController {
       }
     } else {
       _lowLightSince = null;
+
       if (_torchTurnedOnAt != null &&
           currentTime.difference(_torchTurnedOnAt!) <=
               config.reflectionCalibrationWindow) {
-        if (filteredLux > _postTorchReflectionLux) {
-          _postTorchReflectionLux = filteredLux;
+        if (lux != null && lux > _postTorchReflectionLux) {
+          _postTorchReflectionLux = lux;
         }
       }
+
       final offThreshold = effectiveOffThresholdLux;
-      if (filteredLux > offThreshold) {
+      final bool isBrightEnough;
+      if (lux != null && luma != null) {
+        // Normal room lighting on front sensor (> offThreshold),
+        // OR ambient sensor is lit (>= 6.0 lux) AND camera scene is bright (>= 75.0).
+        isBrightEnough = (lux > offThreshold) ||
+            (lux >= 6.0 && luma >= config.brightCameraLumaThreshold);
+      } else if (lux != null) {
+        isBrightEnough = lux > offThreshold;
+      } else if (luma != null) {
+        isBrightEnough = luma >= config.brightCameraLumaThreshold;
+      } else {
+        isBrightEnough = false;
+      }
+
+      if (isBrightEnough) {
         _brightLightSince ??= currentTime;
         _scheduleOrTrigger(
           since: _brightLightSince!,
@@ -415,9 +521,7 @@ class AutoFlashlightController {
     _confirmationTimer = Timer(waitDuration, () {
       _confirmationTimer = null;
       if (!_isMonitoring || _isDisposed) return;
-      final latestLux = _lastFilteredLux;
-      if (latestLux == null) return;
-      _evaluateLighting(latestLux);
+      _evaluateLighting();
     });
   }
 
