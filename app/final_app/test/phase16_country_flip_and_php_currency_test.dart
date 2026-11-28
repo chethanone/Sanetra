@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vision_assistant/services/banknote_tracker.dart';
 import 'package:vision_assistant/services/bisaya_number_normalizer.dart';
 import 'package:vision_assistant/services/currency_language_controller.dart';
 import 'package:vision_assistant/services/currency_model_service.dart';
@@ -1031,6 +1032,142 @@ void main() {
         CurrencySpeechFormatter.formatAssessment(occludedAssess, language: 'fil-PH'),
         'Natatakpan o hindi buo ang perang papel. Pakisuyong ipakita nang buo ang pera.',
       );
+    });
+
+    test('Square background objects (books, monitors, coasters) are never confirmed as notes', () {
+      // Aspect ratio 1.05 (almost square like a book or laptop screen)
+      final squareObject = CurrencyDetection(
+        classId: 200,
+        denomination: 'PHP_PAPER_20',
+        value: 20,
+        confidence: 0.70,
+        classMargin: 0.35,
+        x1: 100,
+        y1: 100,
+        x2: 310, // width 210
+        y2: 300, // height 200 -> aspect ratio 1.05
+        type: 'banknote',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [squareObject],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, isNot(AnnouncementSafetyStatus.confirmedSingle));
+      expect(assessment.status, AnnouncementSafetyStatus.tentativeSingle);
+      expect(assessment.isTotalConfirmed, isFalse);
+      expect(assessment.reasons.contains('BANKNOTE_EXTREME_ASPECT_RATIO'), isTrue);
+    });
+
+    test('Thin background strips (table edge, door cracks) are never confirmed as notes', () {
+      // Long thin strip with aspect ratio 4.0
+      final thinStrip = CurrencyDetection(
+        classId: 204,
+        denomination: 'PHP_PAPER_500',
+        value: 500,
+        confidence: 0.65,
+        classMargin: 0.30,
+        x1: 50,
+        y1: 100,
+        x2: 450, // width 400
+        y2: 200, // height 100 -> aspect ratio 4.0
+        type: 'banknote',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [thinStrip],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, isNot(AnnouncementSafetyStatus.confirmedSingle));
+      expect(assessment.isTotalConfirmed, isFalse);
+      expect(assessment.reasons.contains('BANKNOTE_EXTREME_ASPECT_RATIO'), isTrue);
+    });
+
+    test('Distant tiny background objects (< 1.5% area) are never confirmed as notes', () {
+      // Tiny 40x80 box in 640x480 frame -> area 3200 / 307200 = 0.0104 (< 0.015)
+      final tinyBackgroundNoise = CurrencyDetection(
+        classId: 201,
+        denomination: 'PHP_PAPER_50',
+        value: 50,
+        confidence: 0.62,
+        classMargin: 0.25,
+        x1: 200,
+        y1: 150,
+        x2: 280, // width 80
+        y2: 190, // height 40 -> area 3200
+        type: 'banknote',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [tinyBackgroundNoise],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, isNot(AnnouncementSafetyStatus.confirmedSingle));
+      expect(assessment.isTotalConfirmed, isFalse);
+      expect(assessment.reasons.contains('SMALL_BANKNOTE_AREA'), isTrue);
+    });
+
+    test('Weak background hallucinations (< 0.58 conf or < 0.20 margin) are never confirmed as notes', () {
+      final weakHallucination = CurrencyDetection(
+        classId: 202,
+        denomination: 'PHP_PAPER_100',
+        value: 100,
+        confidence: 0.48, // Below 0.58 threshold
+        classMargin: 0.12, // Below 0.20 margin
+        x1: 100,
+        y1: 100,
+        x2: 340, // width 240
+        y2: 200, // height 100 -> aspect ratio 2.4
+        type: 'banknote',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [weakHallucination],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, isNot(AnnouncementSafetyStatus.confirmedSingle));
+      expect(assessment.isTotalConfirmed, isFalse);
+      expect(assessment.reasons.contains('LOW_CONFIDENCE'), isTrue);
+      expect(assessment.reasons.contains('NARROW_CLASS_MARGIN'), isTrue);
+    });
+
+    test('BanknoteTracker suppresses single-frame temporal background flickers for PHP', () {
+      final singleFrameBlip = CurrencyDetection(
+        classId: 200,
+        denomination: 'PHP_PAPER_20',
+        value: 20,
+        confidence: 0.65,
+        classMargin: 0.35,
+        x1: 100,
+        y1: 100,
+        x2: 340,
+        y2: 200,
+        type: 'banknote',
+      );
+
+      final tracker = BanknoteTracker(candidateMode: true);
+
+      // Frame 1: Single frame with conf < 0.80 must be tentative (TEMPORAL_WARMUP)
+      final res1 = tracker.updateWithSafety([singleFrameBlip], imageWidth: 640, imageHeight: 480);
+      expect(res1.activeDetections.first.confirmationState, DetectionConfirmationState.tentative);
+      expect(res1.activeDetections.first.uncertaintyReasons.contains('TEMPORAL_WARMUP'), isTrue);
+
+      // Frame 2: Once persisting for 2 frames, temporal warm-up passes
+      final res2 = tracker.updateWithSafety([singleFrameBlip], imageWidth: 640, imageHeight: 480);
+      expect(res2.activeDetections.first.uncertaintyReasons.contains('TEMPORAL_WARMUP'), isFalse);
+      expect(res2.activeDetections.first.confirmationState, DetectionConfirmationState.confirmed);
     });
   });
 }

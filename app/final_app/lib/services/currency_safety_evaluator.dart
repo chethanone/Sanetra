@@ -259,14 +259,35 @@ class CurrencySafetyEvaluator {
           maxCrossModelBanknoteIoMin >= CurrencyModelService.candidateCoinCrossModelIoMin &&
           (enclosedByOversizedNote || !qualifiesAsGenuineCoinOnNote);
 
-      final double minConf = d.isCoin
-          ? (d.denomination.startsWith('PHP_COIN_')
-              ? 0.52
-              : CurrencyModelService.candidateCoinConfirmConfThreshold)
-          : CurrencyModelService.candidateConfirmConfThreshold;
-      final double minMargin = d.isCoin
-          ? CurrencyModelService.candidateCoinMinClassMargin
-          : CurrencyModelService.candidateMinClassMargin;
+      final bool isPhpNote = d.denomination.startsWith('PHP_') && !d.isCoin;
+      final double noteAspect = (!d.isCoin && d.width > 0.0 && d.height > 0.0)
+          ? math.max(d.width / d.height, d.height / d.width)
+          : 2.0;
+      final bool hasBanknoteExtremeAspect = !d.isCoin &&
+          frameArea > 0.0 &&
+          (noteAspect < (isPhpNote ? 1.20 : 1.15) || noteAspect > 3.60);
+      final bool hasSmallBanknoteArea = !d.isCoin &&
+          frameArea > 0.0 &&
+          areaFrac < (isPhpNote ? 0.015 : 0.008);
+
+      final double minConf;
+      final double minMargin;
+      if (d.isCoin) {
+        minConf = d.denomination.startsWith('PHP_COIN_')
+            ? 0.52
+            : CurrencyModelService.candidateCoinConfirmConfThreshold;
+        minMargin = CurrencyModelService.candidateCoinMinClassMargin;
+      } else {
+        // Philippine banknotes have no secondary ONNX identity verifier network.
+        // Enforce robust confidence (0.58) and margin (0.20) floor to prevent
+        // background clutter, furniture patterns, or everyday objects from confirming.
+        minConf = d.denomination.startsWith('PHP_')
+            ? 0.58
+            : CurrencyModelService.candidateConfirmConfThreshold;
+        minMargin = d.denomination.startsWith('PHP_')
+            ? 0.20
+            : CurrencyModelService.candidateMinClassMargin;
+      }
 
       final bool isLowConf = d.confidence < minConf;
       final bool isNarrowMargin = d.classMargin < minMargin;
@@ -297,6 +318,8 @@ class CurrencySafetyEvaluator {
       if (isNarrowMargin) reasons.add('NARROW_CLASS_MARGIN');
       if (hasCoinExtremeAspect) reasons.add('COIN_EXTREME_ASPECT_RATIO');
       if (hasSmallCoinArea) reasons.add('SMALL_COIN_AREA');
+      if (hasBanknoteExtremeAspect) reasons.add('BANKNOTE_EXTREME_ASPECT_RATIO');
+      if (hasSmallBanknoteArea) reasons.add('SMALL_BANKNOTE_AREA');
 
       final DetectionConfirmationState state;
       if (hasOverlap ||
@@ -313,6 +336,8 @@ class CurrencySafetyEvaluator {
           hasMissingStale ||
           hasCoinExtremeAspect ||
           hasSmallCoinArea ||
+          hasBanknoteExtremeAspect ||
+          hasSmallBanknoteArea ||
           d.isTentative) {
         state = DetectionConfirmationState.tentative;
         tentativeCount++;

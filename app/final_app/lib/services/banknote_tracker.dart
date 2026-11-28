@@ -143,8 +143,14 @@ class TrackedBanknote {
 
     if (bestClass != classId && maxCount >= 3) {
       classId = bestClass;
-      denomination = CurrencyModelService.classNames[bestClass];
-      value = CurrencyModelService.denominationValues[bestClass];
+      if (det.denomination.startsWith('PHP_')) {
+        denomination = det.denomination;
+        value = det.value;
+      } else if (bestClass >= 0 &&
+          bestClass < CurrencyModelService.classNames.length) {
+        denomination = CurrencyModelService.classNames[bestClass];
+        value = CurrencyModelService.denominationValues[bestClass];
+      }
     }
   }
 
@@ -232,8 +238,14 @@ class TrackedBanknote {
                   det.classId == bestClass &&
                   _consecutiveAltCount >= 2))) {
         classId = bestClass;
-        denomination = CurrencyModelService.classNames[bestClass];
-        value = CurrencyModelService.denominationValues[bestClass];
+        if (det.denomination.startsWith('PHP_')) {
+          denomination = det.denomination;
+          value = det.value;
+        } else if (bestClass >= 0 &&
+            bestClass < CurrencyModelService.classNames.length) {
+          denomination = CurrencyModelService.classNames[bestClass];
+          value = CurrencyModelService.denominationValues[bestClass];
+        }
         _consecutiveAltCount = 0;
         _consecutiveAltClass = -1;
       }
@@ -319,6 +331,17 @@ class TrackedBanknote {
       }
       if (suspectedMergeGrowth) {
         reasons.add('MERGED_BOX_SUSPECTED');
+        if (state == DetectionConfirmationState.confirmed) {
+          state = DetectionConfirmationState.tentative;
+        }
+      }
+      // Strict anti-flicker background gating for Philippine currency:
+      // Momentary single-frame background hallucinations cannot confirm.
+      // Must be visible for >= 2 consecutive frames unless confidence >= 0.80.
+      if (denomination.startsWith('PHP_') &&
+          framesVisible < 2 &&
+          confidence < 0.80) {
+        reasons.add('TEMPORAL_WARMUP');
         if (state == DetectionConfirmationState.confirmed) {
           state = DetectionConfirmationState.tentative;
         }

@@ -597,6 +597,15 @@ class CurrencyDetector(
             // Reject extreme non-banknote aspect ratios (allow 0.45 to 4.5 for angled/cross notes)
             if (aspectRatio > 4.5f) return@filter false
 
+            // Philippine currency anti-background filter: Reject tiny background objects,
+            // non-banknote square-ish shapes (books, screens, plates), and flat featureless surfaces.
+            if (countryCode == "PH") {
+                if (noteAreaFrac < 0.012f && note.confidence < 0.75f) return@filter false
+                if ((aspectRatio < 1.25f || aspectRatio > 3.60f) && note.confidence < 0.85f) return@filter false
+                val textureStdDev = analyzeBanknoteTextureStdDev(prep.orientedBitmap, note.box)
+                if (textureStdDev < 7.5f && note.confidence < 0.75f) return@filter false
+            }
+
             // Cross-model suppression: If note overlaps with a detected coin and is relatively small (< 25% of frame)
             val overlapsCoin = coinDetections.any { coin ->
                 val overlapFraction = calculateIntersectionOverMinArea(note.box, coin.box)
@@ -674,7 +683,7 @@ class CurrencyDetector(
             }
             kept
         } else {
-            filteredBanknotes
+            collatedBanknotes
         }
 
         val verifiedCoins = if (coinVerifier != null && countryCode == "IN") {
@@ -1161,6 +1170,60 @@ class CurrencyDetector(
     }
 
     /**
+     * Measures grayscale luminance standard deviation across the crop to reject
+     * flat monochromatic surfaces (walls, plain tables, blank sheets) that lack banknote printing.
+     */
+    fun analyzeBanknoteTextureStdDev(bitmap: Bitmap, box: FloatArray): Float {
+        if (bitmap.isRecycled) return 100.0f
+        val imgW = bitmap.width
+        val imgH = bitmap.height
+        val x1 = max(0, min(imgW - 1, box[0].toInt()))
+        val y1 = max(0, min(imgH - 1, box[1].toInt()))
+        val x2 = max(0, min(imgW, box[2].toInt()))
+        val y2 = max(0, min(imgH, box[3].toInt()))
+        val bw = x2 - x1
+        val bh = y2 - y1
+        if (bw < 16 || bh < 16) return 100.0f
+
+        val cx = (x1 + x2) / 2
+        val cy = (y1 + y2) / 2
+        val rx = max(4, (bw * 0.35f).toInt())
+        val ry = max(4, (bh * 0.35f).toInt())
+
+        val startX = max(0, cx - rx)
+        val endX = min(imgW, cx + rx)
+        val startY = max(0, cy - ry)
+        val endY = min(imgH, cy + ry)
+        val sampleW = endX - startX
+        val sampleH = endY - startY
+        if (sampleW <= 0 || sampleH <= 0) return 100.0f
+
+        var sumY = 0.0
+        var sumY2 = 0.0
+        var count = 0
+
+        val step = max(1, min(sampleW, sampleH) / 24)
+        val pixels = IntArray(sampleW)
+        for (y in startY until endY step step) {
+            bitmap.getPixels(pixels, 0, sampleW, startX, y, sampleW, 1)
+            for (x in 0 until sampleW step step) {
+                val p = pixels[x]
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                val luma = 0.299 * r + 0.587 * g + 0.114 * b
+                sumY += luma
+                sumY2 += luma * luma
+                count++
+            }
+        }
+        if (count < 8) return 100.0f
+        val mean = sumY / count
+        val variance = (sumY2 / count) - (mean * mean)
+        return if (variance > 0.0) Math.sqrt(variance).toFloat() else 0.0f
+    }
+
+    /**
      * Resolves and merges collinear fragments of a single banknote split by a hand/finger occlusion.
      * Prevents false multi-note counts ("assuming multiple ones") and conflicting denominations
      * when a hand covers the middle or part of a banknote.
@@ -1406,19 +1469,23 @@ class CurrencyDetector(
             reasons.addAll(d.uncertaintyReasons)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_CONFLICT_CONF &&
                 (d.confidence - d.suppressedConflictConfidence < 0.15f)
-            val isLowConf = d.confidence < CANDIDATE_CONFIRM_CONF
-            val isLowMargin = d.classMargin < CANDIDATE_MIN_CLASS_MARGIN
+            val minConfReq = if (countryCode == "PH") 0.58f else CANDIDATE_CONFIRM_CONF
+            val minMarginReq = if (countryCode == "PH") 0.20f else CANDIDATE_MIN_CLASS_MARGIN
+            val isLowConf = d.confidence < minConfReq
+            val isLowMargin = d.classMargin < minMarginReq
             val hasSplitDisagreement = d.uncertaintyReasons.contains("HAND_OCCLUDED_SPLIT_DISAGREEMENT")
+            val hasExtremeAspect = aspectRatio < 1.25f || aspectRatio > 3.60f
 
             if (hasSuppressedConflict) reasons.add("CROSS_CLASS_CONFLICT")
             if (hasTrueOverlapConflict) reasons.add("OVERLAP_CONFLICT")
             if (isLowConf) reasons.add("LOW_CONFIDENCE")
             if (isLowMargin) reasons.add("NARROW_CLASS_MARGIN")
             if (isTruncated) reasons.add("TRUNCATED_OR_OCCLUDED_NOTE")
+            if (hasExtremeAspect) reasons.add("BANKNOTE_EXTREME_ASPECT_RATIO")
 
             val state = when {
                 hasSuppressedConflict || hasTrueOverlapConflict -> "conflicting"
-                isLowConf || isLowMargin || isTruncated || hasSplitDisagreement || d.confirmationState == "tentative" -> "tentative"
+                isLowConf || isLowMargin || isTruncated || hasExtremeAspect || hasSplitDisagreement || d.confirmationState == "tentative" -> "tentative"
                 else -> "confirmed"
             }
 
