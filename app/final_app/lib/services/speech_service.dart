@@ -322,12 +322,20 @@ class SpeechService {
         }
       }
 
-      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN']) {
+      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH']) {
         final avail = await _tts.isLanguageAvailable(lang);
-        final ok = (avail == true || avail == 1);
+        var ok = (avail == true || avail == 1);
+        var searchLang = lang;
+        if (!ok && lang == 'ceb-PH') {
+          final filAvail = await _tts.isLanguageAvailable('fil-PH');
+          if (filAvail == true || filAvail == 1) {
+            ok = true;
+            searchLang = 'fil-PH';
+          }
+        }
         _langAvailable[lang] = ok;
 
-        final best = selectBestVoice(lang, allVoices);
+        final best = selectBestVoice(searchLang, allVoices);
         if (best != null) {
           _selectedVoices[lang] = best;
         }
@@ -607,20 +615,6 @@ class SpeechService {
   Future<bool> _prepareLanguage(String lang) async {
     final normalized = (lang == 'unknown' || lang.isEmpty) ? 'en-IN' : lang;
 
-    if (normalized == 'ceb-PH' && (_bisayaInitOverride != null || _bisayaSpeakOverride != null)) {
-      final ok = await _ensureBisayaInitialized();
-      if (!ok) {
-        debugPrint(
-          '[TTS-AUDIO] MISSING_OFFLINE_VOICE: ceb-PH is not available offline.',
-        );
-        return false;
-      }
-      _lastPreparedLang = 'ceb-PH';
-      _lastPreparedRate = 1.0;
-      _lastPreparedVoiceName = _selectedVoices['ceb-PH']?['name'] ?? 'recorded_pcm_clips';
-      return true;
-    }
-
     var avail = _langAvailable[normalized] ?? false;
 
     if (!avail) {
@@ -644,7 +638,9 @@ class SpeechService {
             for (final v in voicesRaw) {
               if (v is Map) {
                 allVoices.add(
-                  v.map((k, val) => MapEntry(k.toString(), val?.toString() ?? '')),
+                  v.map(
+                    (k, val) => MapEntry(k.toString(), val?.toString() ?? ''),
+                  ),
                 );
               }
             }
@@ -678,7 +674,9 @@ class SpeechService {
       return true;
     }
 
-    final targetLocale = (normalized == 'ceb-PH' && voice?['locale']?.toLowerCase().contains('fil') == true)
+    final targetLocale =
+        (normalized == 'ceb-PH' &&
+            voice?['locale']?.toLowerCase().contains('fil') == true)
         ? 'fil-PH'
         : normalized;
     dynamic langRes;
@@ -727,10 +725,7 @@ class SpeechService {
 
     try {
       if (_lastPreparedLang == 'ceb-PH' && _bisayaSpeakOverride != null) {
-        final res = await _bisayaSpeakOverride(
-          chunk,
-          _lastPreparedRate ?? 1.0,
-        );
+        final res = await _bisayaSpeakOverride(chunk, _lastPreparedRate ?? 1.0);
         debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
       } else {
         final speakFuture = _tts.speak(chunk);
@@ -871,9 +866,6 @@ class SpeechService {
         if (myEpoch != _speechEpoch) return;
 
         if (!ok && language != 'en-IN') {
-          if (language == 'ceb-PH') {
-            return;
-          }
           final fallbackOk = await _prepareLanguage('en-IN');
           if (!fallbackOk || myEpoch != _speechEpoch) return;
           debugPrint(
@@ -1075,11 +1067,7 @@ class SpeechService {
       language: language,
     );
     debugPrint('[TTS-CURRENCY-$language] (${assessment.status.name}) "$text"');
-    await speakText(
-      text,
-      language: language,
-      interrupt: interrupt,
-    );
+    await speakText(text, language: language, interrupt: interrupt);
   }
 
   /// Internal debug-only diagnostic to verify audible English, Kannada, and Hindi
