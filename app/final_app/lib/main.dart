@@ -2265,30 +2265,35 @@ class _CameraScreenState extends State<CameraScreen>
       onHorizontalDragStart: _onPopupDragStart,
       onHorizontalDragUpdate: _onPopupDragUpdate,
       onHorizontalDragEnd: _onPopupDragEnd,
-      child: TweenAnimationBuilder<double>(
-        duration: const Duration(milliseconds: 360),
-        curve: Curves.easeInOutCubic,
-        tween: Tween<double>(
-          begin: isLanguageFace ? 0.0 : 1.0,
-          end: isLanguageFace ? 0.0 : 1.0,
-        ),
-        builder: (context, value, child) {
-          final isFront = value < 0.5;
-          final double baseAngle = isFront
-              ? (value * math.pi)
-              : ((value - 1.0) * math.pi);
-          final double rotationAngle = _flipDirection * baseAngle;
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeInOut,
+        alignment: Alignment.center,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeInOutCubic,
+          tween: Tween<double>(
+            begin: isLanguageFace ? 0.0 : 1.0,
+            end: isLanguageFace ? 0.0 : 1.0,
+          ),
+          builder: (context, value, child) {
+            final isFront = value < 0.5;
+            final double baseAngle = isFront
+                ? (value * math.pi)
+                : ((value - 1.0) * math.pi);
+            final double rotationAngle = _flipDirection * baseAngle;
 
-          return Transform(
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(rotationAngle),
-            alignment: Alignment.center,
-            child: isFront
-                ? _buildLanguageFace(key: const ValueKey(PopupFace.language))
-                : _buildCountryFace(key: const ValueKey(PopupFace.country)),
-          );
-        },
+            return Transform(
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0012)
+                ..rotateY(rotationAngle),
+              alignment: Alignment.center,
+              child: isFront
+                  ? _buildLanguageFace(key: const ValueKey(PopupFace.language))
+                  : _buildCountryFace(key: const ValueKey(PopupFace.country)),
+            );
+          },
+        ),
       ),
     );
   }
@@ -2307,7 +2312,6 @@ class _CameraScreenState extends State<CameraScreen>
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             width: 252,
-            constraints: const BoxConstraints(minHeight: 225),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.72),
@@ -2399,7 +2403,6 @@ class _CameraScreenState extends State<CameraScreen>
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             width: 252,
-            constraints: const BoxConstraints(minHeight: 225),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.72),
