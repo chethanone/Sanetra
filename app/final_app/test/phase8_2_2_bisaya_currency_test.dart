@@ -273,7 +273,32 @@ void main() {
 
       // Conflicting / uncertain detection
       final conflict = CurrencySafetyEvaluator.evaluate(
-        [_det('INR_50', 50), _det('INR_100', 100, slot: 0)], // overlapping box conflict
+        [
+          CurrencyDetection(
+            classId: 0,
+            denomination: 'INR_50',
+            value: 50,
+            confidence: 0.92,
+            classMargin: 0.85,
+            x1: 10,
+            y1: 10,
+            x2: 100,
+            y2: 100,
+            type: 'banknote',
+          ),
+          CurrencyDetection(
+            classId: 1,
+            denomination: 'INR_100',
+            value: 100,
+            confidence: 0.92,
+            classMargin: 0.85,
+            x1: 35,
+            y1: 10,
+            x2: 125,
+            y2: 100,
+            type: 'banknote',
+          ),
+        ],
         candidateMode: true,
       );
       expect(

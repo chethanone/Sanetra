@@ -136,6 +136,8 @@ class SpeechService {
       'en-in': 'en-in-x-enc-local',
       'kn-in': 'kn-in-x-knd-local',
       'hi-in': 'hi-in-x-hia-local',
+      'ceb-ph': 'ceb-ph-x-cba-local',
+      'fil-ph': 'fil-ph-x-fic-local',
     };
     final prefix = lang.toLowerCase().replaceAll('_', '-');
     final langPrefix = '${prefix.split('-').first}-';
@@ -604,7 +606,8 @@ class SpeechService {
   /// Returns true if the target language is available; false if missing.
   Future<bool> _prepareLanguage(String lang) async {
     final normalized = (lang == 'unknown' || lang.isEmpty) ? 'en-IN' : lang;
-    if (normalized == 'ceb-PH') {
+
+    if (normalized == 'ceb-PH' && (_bisayaInitOverride != null || _bisayaSpeakOverride != null)) {
       final ok = await _ensureBisayaInitialized();
       if (!ok) {
         debugPrint(
@@ -614,7 +617,7 @@ class SpeechService {
       }
       _lastPreparedLang = 'ceb-PH';
       _lastPreparedRate = 1.0;
-      _lastPreparedVoiceName = 'recorded_pcm_clips';
+      _lastPreparedVoiceName = _selectedVoices['ceb-PH']?['name'] ?? 'recorded_pcm_clips';
       return true;
     }
 
@@ -623,9 +626,34 @@ class SpeechService {
     if (!avail) {
       try {
         final liveAvail = await _tts.isLanguageAvailable(normalized);
-        final ok = (liveAvail == true || liveAvail == 1);
+        var ok = (liveAvail == true || liveAvail == 1);
+        var searchLang = normalized;
+        if (!ok && (normalized == 'ceb-PH' || normalized == 'ceb')) {
+          final filAvail = await _tts.isLanguageAvailable('fil-PH');
+          if (filAvail == true || filAvail == 1) {
+            ok = true;
+            searchLang = 'fil-PH';
+          }
+        }
         _langAvailable[normalized] = ok;
         avail = ok;
+        if (avail && _selectedVoices[normalized] == null) {
+          final voicesRaw = await _tts.getVoices;
+          final List<Map<String, String>> allVoices = [];
+          if (voicesRaw is List) {
+            for (final v in voicesRaw) {
+              if (v is Map) {
+                allVoices.add(
+                  v.map((k, val) => MapEntry(k.toString(), val?.toString() ?? '')),
+                );
+              }
+            }
+          }
+          final best = selectBestVoice(searchLang, allVoices);
+          if (best != null) {
+            _selectedVoices[normalized] = best;
+          }
+        }
       } catch (e) {
         debugPrint('[TTS-AUDIO] isLanguageAvailable($normalized) error: $e');
         avail = false;
@@ -650,13 +678,16 @@ class SpeechService {
       return true;
     }
 
+    final targetLocale = (normalized == 'ceb-PH' && voice?['locale']?.toLowerCase().contains('fil') == true)
+        ? 'fil-PH'
+        : normalized;
     dynamic langRes;
     try {
-      langRes = await _tts.setLanguage(normalized);
+      langRes = await _tts.setLanguage(targetLocale);
     } catch (e) {
       _lastPreparedLang = null;
       _lastPreparedVoiceName = null;
-      debugPrint('[TTS-AUDIO] setLanguage($normalized) error: $e');
+      debugPrint('[TTS-AUDIO] setLanguage($targetLocale) error: $e');
       return false;
     }
 
@@ -695,28 +726,12 @@ class SpeechService {
     _isSpeaking = true;
 
     try {
-      if (_lastPreparedLang == 'ceb-PH') {
-        if (_bisayaSpeakOverride != null) {
-          final res = await _bisayaSpeakOverride(
-            chunk,
-            _lastPreparedRate ?? 1.0,
-          );
-          debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
-        } else {
-          await _bisayaChannel.invokeMethod<dynamic>('speak', {
-            'text': chunk,
-            if (bisayaClips != null && bisayaClips.isNotEmpty)
-              'clips': bisayaClips,
-            'rate': _lastPreparedRate ?? 1.0,
-          });
-          await completer.future.timeout(
-            const Duration(seconds: 25),
-            onTimeout: () {
-              debugPrint('[BISAYA-TTS] speak() timeout after 25s for "$chunk"');
-            },
-          );
-          debugPrint('[BISAYA-RESULT] done epoch=$myEpoch/$_speechEpoch');
-        }
+      if (_lastPreparedLang == 'ceb-PH' && _bisayaSpeakOverride != null) {
+        final res = await _bisayaSpeakOverride(
+          chunk,
+          _lastPreparedRate ?? 1.0,
+        );
+        debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
       } else {
         final speakFuture = _tts.speak(chunk);
         final speakRes =
@@ -843,6 +858,9 @@ class SpeechService {
         if (myEpoch != _speechEpoch) return;
 
         if (!ok && language != 'en-IN') {
+          if (language == 'ceb-PH') {
+            return;
+          }
           final fallbackOk = await _prepareLanguage('en-IN');
           if (!fallbackOk || myEpoch != _speechEpoch) return;
           debugPrint(
@@ -1048,9 +1066,6 @@ class SpeechService {
       text,
       language: language,
       interrupt: interrupt,
-      bisayaClips: language == 'ceb-PH'
-          ? BisayaSpeechAssembler.clipsForAssessment(assessment)
-          : null,
     );
   }
 

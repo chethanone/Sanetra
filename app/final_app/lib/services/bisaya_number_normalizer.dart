@@ -1,12 +1,12 @@
 import 'currency_model_service.dart';
 import 'currency_safety_evaluator.dart';
 
-/// Pure-Cebuano (Bisaya) number-to-words normalizer and currency speech
+/// Pure-Cebuano (Bisaya) number-to-words normalizer and natural currency speech
 /// formatter for `ceb-PH`.
 ///
-/// Avoids Filipino/Tagalog substitutions and never emits raw numeric digits so
-/// character-vocabulary VITS synthesis (`facebook/mms-tts-ceb`) pronounces
-/// counts, Indian Rupee denominations, and totals naturally.
+/// Converts numeric values into fluent, understandable Cebuano words for continuous
+/// text-to-speech synthesis, supporting banknote and coin denominations, counts,
+/// totals, safety states, and explicit invalid/unrecognised handling.
 class BisayaNumberNormalizer {
   const BisayaNumberNormalizer._();
 
@@ -98,18 +98,40 @@ class BisayaNumberNormalizer {
     return (counts: counts, values: values);
   }
 
-  /// Format [assessment] into natural Cebuano (Bisaya) currency speech.
+  /// Format [assessment] into natural, understandable Cebuano (Bisaya) currency speech.
   static String formatAssessmentBisaya(CurrencySafetyAssessment assessment) {
+    final bool isInvalid = assessment.reasons.contains('INVALID_CURRENCY_DETECTED') ||
+        assessment.reasons.contains('FOREIGN_CURRENCY_DETECTED') ||
+        assessment.spokenMessage == 'Invalid' ||
+        assessment.screenedDetections.any((d) => d.denomination == 'INVALID');
+    final bool isUnrecognised = assessment.reasons.contains('UNRECOGNISED_CURRENCY') ||
+        assessment.reasons.contains('IDENTITY_UNKNOWN') ||
+        assessment.spokenMessage.contains('Unrecognised') ||
+        assessment.screenedDetections.any((d) => d.denomination == 'UNRECOGNISED');
+
+    if (isInvalid) {
+      return 'Dili balido';
+    }
+
     switch (assessment.status) {
       case AnnouncementSafetyStatus.empty:
+        if (isUnrecognised) {
+          return 'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.';
+        }
         return 'Walay kwarta nga nakita. Palihug ipaduol pa gamay.';
       case AnnouncementSafetyStatus.conflictingOrUncertain:
+        if (isUnrecognised) {
+          return 'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.';
+        }
         if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
             assessment.reasons.contains('UNCERTAIN_COUNT')) {
           return 'Dili klaro o nagpatong ang mga kwarta. Palihug ibulag kini ug sulayi pag-usab.';
         }
         return 'Nagkasumpaki ang kantidad sa kwarta. Palihug usba ang suga o anggulo ug sulayi pag-usab.';
       case AnnouncementSafetyStatus.tentativeSingle:
+        if (isUnrecognised) {
+          return 'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.';
+        }
         final d = assessment.screenedDetections.first;
         final item = formatBisayaGroup(d.denomination, d.value, 1);
         return 'Posibleng $item, apan dili pa kumpirmado. Hupti og tarong sa hayag nga suga ug sulayi pag-usab.';
