@@ -57,7 +57,7 @@ void main() {
       expect(ctrl.navigateUp().code, 'en-IN');
     });
 
-    test('Double-press flips to Country Selection with voice output', () {
+    test('Double-press or flipCard flips to Country Selection with voice output', () {
       final spoken = <String>[];
       final ctrl = CurrencyLanguageController(
         initialLanguage: 'en-IN',
@@ -92,6 +92,43 @@ void main() {
 
       // Double-press / flip again confirms Philippines and switches to its language
       final returnFace = ctrl.flipCard();
+      expect(returnFace, PopupFace.language);
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(ctrl.selectedCode, 'ceb-PH');
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH']);
+      expect(spoken.last, contains('Bisaya'));
+    });
+
+    test('Swipe left flips to Country Selection and Swipe right returns to Voice', () {
+      final spoken = <String>[];
+      final ctrl = CurrencyLanguageController(
+        initialLanguage: 'en-IN',
+        onSpeak: (text, {required language, required interrupt}) async {
+          spoken.add('$language: $text');
+        },
+      );
+
+      expect(ctrl.popupFace, PopupFace.language);
+
+      // Swipe right while on Language page does not transition
+      expect(ctrl.swipeRight(), PopupFace.language);
+
+      // Swipe left on Voice/Language page flips to Country Selection
+      final face = ctrl.swipeLeft();
+      expect(face, PopupFace.country);
+      expect(ctrl.popupFace, PopupFace.country);
+      expect(spoken.last, contains('India'));
+
+      // Swipe left while on Country page does not transition
+      expect(ctrl.swipeLeft(), PopupFace.country);
+
+      // Navigate to Philippines
+      ctrl.navigateCountryDown();
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(spoken.last, contains('Philippines'));
+
+      // Swipe right on Country page confirms Philippines and returns to Voice
+      final returnFace = ctrl.swipeRight();
       expect(returnFace, PopupFace.language);
       expect(ctrl.currentCountry.code, 'PH');
       expect(ctrl.selectedCode, 'ceb-PH');

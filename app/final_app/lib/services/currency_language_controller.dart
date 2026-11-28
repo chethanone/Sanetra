@@ -195,18 +195,45 @@ class CurrencyLanguageController {
 
   PopupFace flipCard({bool isMuted = false}) {
     if (_popupFace == PopupFace.language) {
-      _popupFace = PopupFace.country;
-      final epoch = ++_announcementEpoch;
-      if (!isMuted) {
-        _announceCountry(epoch, currentCountry);
-      }
+      return flipToCountry(isMuted: isMuted);
     } else {
-      _popupFace = PopupFace.language;
-      confirmCountrySelection();
-      final epoch = ++_announcementEpoch;
-      if (!isMuted) {
-        _announceEpoch(epoch, selectedOption);
-      }
+      return flipToLanguage(isMuted: isMuted);
+    }
+  }
+
+  /// Explicit swipe left: transitions from Language face to Country face.
+  PopupFace swipeLeft({bool isMuted = false}) {
+    if (_popupFace == PopupFace.language) {
+      return flipToCountry(isMuted: isMuted);
+    }
+    return _popupFace;
+  }
+
+  /// Explicit swipe right: transitions from Country face back to Language face (confirming country).
+  PopupFace swipeRight({bool isMuted = false}) {
+    if (_popupFace == PopupFace.country) {
+      return flipToLanguage(isMuted: isMuted);
+    }
+    return _popupFace;
+  }
+
+  /// Flip directly to Country Selection face.
+  PopupFace flipToCountry({bool isMuted = false}) {
+    _popupFace = PopupFace.country;
+    final epoch = ++_announcementEpoch;
+    if (!isMuted) {
+      _announceCountry(epoch, currentCountry);
+    }
+    return _popupFace;
+  }
+
+  /// Flip directly to Language Selection face, confirming selected country.
+  PopupFace flipToLanguage({bool isMuted = false}) {
+    _popupFace = PopupFace.language;
+    confirmCountrySelection();
+    final epoch = ++_announcementEpoch;
+    if (!isMuted) {
+      _announceEpoch(epoch, selectedOption);
     }
     return _popupFace;
   }

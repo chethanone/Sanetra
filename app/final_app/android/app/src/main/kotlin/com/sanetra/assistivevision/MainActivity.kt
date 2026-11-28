@@ -40,7 +40,6 @@ class MainActivity : FlutterActivity() {
     private var volUpSecondTapDown = false
     private var volDownPressed = false
     private var volDownLongTriggered = false
-    private var lastPopupKeyPressTime = 0L
 
     private val volUpLongPressRunnable = Runnable {
         if (volUpPressed && !volUpLongTriggered && !isLanguagePopupOpen) {
@@ -156,7 +155,6 @@ class MainActivity : FlutterActivity() {
         volUpSecondTapDown = false
         volDownPressed = false
         volDownLongTriggered = false
-        lastPopupKeyPressTime = 0L
     }
 
     private fun adjustSystemVolume(direction: Int) {
@@ -209,15 +207,8 @@ class MainActivity : FlutterActivity() {
                     if (wasPopup) {
                         val now = android.os.SystemClock.uptimeMillis()
                         val ageMs = (now - event.eventTime).coerceAtLeast(0L)
-                        if (now - lastPopupKeyPressTime <= DOUBLE_PRESS_WINDOW_MS) {
-                            lastPopupKeyPressTime = 0L
-                            Log.i(TAG, "[POPUP-KEY] Double press Volume Up -> onPopupDoublePress")
-                            channel?.invokeMethod("onPopupDoublePress", null)
-                        } else {
-                            lastPopupKeyPressTime = now
-                            Log.i(TAG, "[POPUP-KEY] Short Volume Up -> prevItem (nativeAgeMs=$ageMs)")
-                            channel?.invokeMethod("onPopupVolumeUp", mapOf("nativeAgeMs" to ageMs))
-                        }
+                        Log.i(TAG, "[POPUP-KEY] Volume Up -> prevItem (nativeAgeMs=$ageMs)")
+                        channel?.invokeMethod("onPopupVolumeUp", mapOf("nativeAgeMs" to ageMs))
                     } else if (!wasTriggered) {
                         if (wasSecondTap && isOcrModeActive) {
                             Log.i(TAG, "[GESTURE] Volume Up double-press within ${DOUBLE_PRESS_WINDOW_MS}ms -> rereadOcr")
@@ -255,15 +246,8 @@ class MainActivity : FlutterActivity() {
                     if (wasPopup) {
                         val now = android.os.SystemClock.uptimeMillis()
                         val ageMs = (now - event.eventTime).coerceAtLeast(0L)
-                        if (now - lastPopupKeyPressTime <= DOUBLE_PRESS_WINDOW_MS) {
-                            lastPopupKeyPressTime = 0L
-                            Log.i(TAG, "[POPUP-KEY] Double press Volume Down -> onPopupDoublePress")
-                            channel?.invokeMethod("onPopupDoublePress", null)
-                        } else {
-                            lastPopupKeyPressTime = now
-                            Log.i(TAG, "[POPUP-KEY] Short Volume Down -> nextItem (nativeAgeMs=$ageMs)")
-                            channel?.invokeMethod("onPopupVolumeDown", mapOf("nativeAgeMs" to ageMs))
-                        }
+                        Log.i(TAG, "[POPUP-KEY] Volume Down -> nextItem (nativeAgeMs=$ageMs)")
+                        channel?.invokeMethod("onPopupVolumeDown", mapOf("nativeAgeMs" to ageMs))
                     } else if (!wasTriggered) {
                         adjustSystemVolume(AudioManager.ADJUST_LOWER)
                     }

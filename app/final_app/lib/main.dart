@@ -1432,13 +1432,38 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  void _handlePopupDoublePress() {
+  double _popupDragDistanceX = 0.0;
+
+  void _onPopupDragStart(DragStartDetails details) {
+    _popupDragDistanceX = 0.0;
+  }
+
+  void _onPopupDragUpdate(DragUpdateDetails details) {
+    _popupDragDistanceX += (details.primaryDelta ?? 0.0);
+  }
+
+  void _onPopupDragEnd(DragEndDetails details) {
+    const minDistance = 35.0;
+    const minVelocity = 150.0;
+    final velocity = details.primaryVelocity ?? 0.0;
+
+    if (_popupDragDistanceX < -minDistance || velocity < -minVelocity) {
+      // Swiped Left on screen -> flip to Country selection
+      _handleSwipeLeft();
+    } else if (_popupDragDistanceX > minDistance || velocity > minVelocity) {
+      // Swiped Right on screen -> flip back to Voice selection
+      _handleSwipeRight();
+    }
+    _popupDragDistanceX = 0.0;
+  }
+
+  void _handleSwipeLeft() {
     if (!_showLanguagePopup) return;
-    HapticFeedback.mediumImpact();
     _resetLanguagePopupTimer();
 
+    // Swipe left from Voice page flips to Country page
     if (_languageController.popupFace == PopupFace.language) {
-      // Flip from language to country selection
+      HapticFeedback.mediumImpact();
       setState(() {
         _languageController.setPopupFace(PopupFace.country);
         _modeController.setCountrySelectionOpen(true);
@@ -1453,9 +1478,17 @@ class _CameraScreenState extends State<CameraScreen>
           ),
         );
       }
-      debugPrint('[POPUP-FLIP] Card flipped to Country Selection (${country.name})');
-    } else {
-      // Flip from country back to language selection (confirming selected country)
+      debugPrint('[POPUP-SWIPE] Swiped left: flipped to Country Selection (${country.name})');
+    }
+  }
+
+  void _handleSwipeRight() {
+    if (!_showLanguagePopup) return;
+    _resetLanguagePopupTimer();
+
+    // Swipe right from Country page confirms country and flips back to Voice page
+    if (_languageController.popupFace == PopupFace.country) {
+      HapticFeedback.mediumImpact();
       final country = _languageController.currentCountry;
       final newLang = _languageController.confirmCountrySelection();
       setState(() {
@@ -1476,34 +1509,26 @@ class _CameraScreenState extends State<CameraScreen>
           ),
         );
       }
-      debugPrint('[POPUP-FLIP] Confirmed country=${country.name}, lang=${newLang.code}, flipped back to Language Selection');
+      debugPrint(
+        '[POPUP-SWIPE] Swiped right: confirmed country=${country.name}, lang=${newLang.code}, flipped back to Language Selection',
+      );
     }
   }
 
-  DateTime? _lastPopupVolUpPress;
-  DateTime? _lastPopupVolDownPress;
+  void _handlePopupDoublePress() {
+    // Retained for programmatic/fallback invocation
+    if (_languageController.popupFace == PopupFace.language) {
+      _handleSwipeLeft();
+    } else {
+      _handleSwipeRight();
+    }
+  }
 
   void _onPopupVolumeUpPressed({int keyAgeMs = 0}) {
-    final now = DateTime.now();
-    if (_lastPopupVolUpPress != null &&
-        now.difference(_lastPopupVolUpPress!).inMilliseconds <= 450) {
-      _lastPopupVolUpPress = null;
-      _handlePopupDoublePress();
-      return;
-    }
-    _lastPopupVolUpPress = now;
     _navigateLanguageUp(keyAgeMs: keyAgeMs);
   }
 
   void _onPopupVolumeDownPressed({int keyAgeMs = 0}) {
-    final now = DateTime.now();
-    if (_lastPopupVolDownPress != null &&
-        now.difference(_lastPopupVolDownPress!).inMilliseconds <= 450) {
-      _lastPopupVolDownPress = null;
-      _handlePopupDoublePress();
-      return;
-    }
-    _lastPopupVolDownPress = now;
     _navigateLanguageDown(keyAgeMs: keyAgeMs);
   }
 
@@ -1959,11 +1984,15 @@ class _CameraScreenState extends State<CameraScreen>
               child: _buildOcrResultCard(),
             ),
 
-          // 6b. FROSTED-GLASS CURRENCY LANGUAGE SELECTOR POPUP (VOLUME-KEY CONTROLLED)
+          // 6b. FROSTED-GLASS CURRENCY LANGUAGE SELECTOR POPUP (VOLUME-KEY CONTROLLED & SWIPE FLIP)
           if (_showLanguagePopup)
             Positioned.fill(
-              child: IgnorePointer(
-                ignoring: false,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _resetLanguagePopupTimer(),
+                onHorizontalDragStart: _onPopupDragStart,
+                onHorizontalDragUpdate: _onPopupDragUpdate,
+                onHorizontalDragEnd: _onPopupDragEnd,
                 child: Center(child: _buildLanguageSelectorPopup()),
               ),
             ),
@@ -2204,7 +2233,9 @@ class _CameraScreenState extends State<CameraScreen>
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _resetLanguagePopupTimer(),
-      onDoubleTap: () => _handlePopupDoublePress(),
+      onHorizontalDragStart: _onPopupDragStart,
+      onHorizontalDragUpdate: _onPopupDragUpdate,
+      onHorizontalDragEnd: _onPopupDragEnd,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         transitionBuilder: (child, animation) {
@@ -2238,7 +2269,7 @@ class _CameraScreenState extends State<CameraScreen>
     return Semantics(
       key: key,
       label:
-          'Currency voice language selector for ${country.name}. ${_currentCurrencyLanguageLabel()} selected. Use Volume Up or Down to select. Double press to change country.',
+          'Currency voice language selector for ${country.name}. ${_currentCurrencyLanguageLabel()} selected. Use Volume Up or Down to select. Swipe left on screen to change country.',
       liveRegion: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -2307,7 +2338,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ],
                 const SizedBox(height: 4),
                 const Text(
-                  'Vol Up/Down to navigate\nDouble-press for Countries · 4s',
+                  'Vol Up/Down to navigate\nSwipe left for Countries · 4s',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white60,
@@ -2329,7 +2360,7 @@ class _CameraScreenState extends State<CameraScreen>
     return Semantics(
       key: key,
       label:
-          'Country region selector. ${_languageController.currentCountry.name} selected. Use Volume Up or Down to select country. Double press to confirm.',
+          'Country region selector. ${_languageController.currentCountry.name} selected. Use Volume Up or Down to select country. Swipe right on screen to confirm and return to voice.',
       liveRegion: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -2406,7 +2437,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ],
                 const SizedBox(height: 4),
                 const Text(
-                  'Vol Up/Down to navigate\nDouble-press to confirm · Flips in 4s',
+                  'Vol Up/Down to navigate\nSwipe right for Voice · Flips in 4s',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white60,
