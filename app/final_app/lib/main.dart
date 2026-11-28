@@ -2541,11 +2541,6 @@ class _CameraScreenState extends State<CameraScreen>
       ),
     );
   }
-            ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildLanguageOptionRow({
     required String label,
