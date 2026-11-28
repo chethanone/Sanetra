@@ -140,9 +140,26 @@ class CurrencyLanguageController {
     this.onStopSpeech,
     this.onPreferenceChanged,
     this.onCountryPreferenceChanged,
-  }) : _selectedCode = isValidCode(initialLanguage) ? initialLanguage : 'en-IN',
-       _selectedCountryCode =
-           initialCountry ?? countryForLanguage(initialLanguage);
+  }) : _selectedCountryCode =
+           initialCountry ?? countryForLanguage(initialLanguage),
+       _selectedCode = _resolveInitialLanguage(
+         initialLanguage,
+         initialCountry ?? countryForLanguage(initialLanguage),
+       );
+
+  static String _resolveInitialLanguage(
+    String initialLang,
+    String countryCode,
+  ) {
+    final countryOpt = kCurrencyCountries.firstWhere(
+      (c) => c.code == countryCode,
+      orElse: () => kCurrencyCountries.first,
+    );
+    if (countryOpt.languages.any((l) => l.code == initialLang)) {
+      return initialLang;
+    }
+    return countryOpt.languages.first.code;
+  }
 
   String _selectedCode;
   String _selectedCountryCode;
@@ -186,9 +203,10 @@ class CurrencyLanguageController {
   void setCountry(String countryCode) {
     if (!kCurrencyCountries.any((c) => c.code == countryCode)) return;
     _selectedCountryCode = countryCode;
-    if (!currentCountry.languages.any((l) => l.code == _selectedCode)) {
-      _selectedCode = currentCountry.defaultLanguage;
-    }
+    // When a country is selected, always automatically select its preferred first language:
+    _selectedCode = currentCountry.languages.first.code;
+    onCountryPreferenceChanged?.call(_selectedCountryCode);
+    onPreferenceChanged?.call(_selectedCode);
   }
 
   void setSelectedCode(String code) {
@@ -206,9 +224,9 @@ class CurrencyLanguageController {
   /// and updates the active language to the country's default if needed.
   CurrencyLanguageOption confirmCountrySelection() {
     if (!currentCountry.languages.any((l) => l.code == _selectedCode)) {
-      _selectedCode = currentCountry.defaultLanguage;
-      onPreferenceChanged?.call(_selectedCode);
+      _selectedCode = currentCountry.languages.first.code;
     }
+    onPreferenceChanged?.call(_selectedCode);
     onCountryPreferenceChanged?.call(_selectedCountryCode);
     return selectedOption;
   }
@@ -306,7 +324,10 @@ class CurrencyLanguageController {
     final selectedCountry = kCurrencyCountries[nextIdx];
 
     _selectedCountryCode = selectedCountry.code;
+    // Automatically select the first (preferred) language of the selected country:
+    _selectedCode = selectedCountry.languages.first.code;
     onCountryPreferenceChanged?.call(selectedCountry.code);
+    onPreferenceChanged?.call(_selectedCode);
 
     final epoch = ++_announcementEpoch;
     if (!isMuted) {

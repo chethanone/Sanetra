@@ -151,6 +151,58 @@ void main() {
       expect(spoken.last, contains('Bisaya'));
     });
 
+    test('Selecting a country automatically selects its first language even if closed without voice selection', () {
+      String? persistedLang;
+      String? persistedCountry;
+
+      // Start in India with Kannada selected
+      final ctrl = CurrencyLanguageController(
+        initialLanguage: 'kn-IN',
+        onPreferenceChanged: (code) => persistedLang = code,
+        onCountryPreferenceChanged: (code) => persistedCountry = code,
+      );
+
+      expect(ctrl.currentCountry.code, 'IN');
+      expect(ctrl.selectedCode, 'kn-IN');
+
+      // User flips card to Country face
+      ctrl.flipCard();
+      expect(ctrl.popupFace, PopupFace.country);
+
+      // User navigates down to Philippines
+      ctrl.navigateCountryDown();
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(persistedCountry, 'PH');
+
+      // Crucial: first language of Philippines (Bisaya ceb-PH) must be automatically selected immediately!
+      expect(ctrl.selectedCode, 'ceb-PH');
+      expect(persistedLang, 'ceb-PH');
+
+      // If user lets the widget close without flipping back, country confirmation preserves the preferred first language
+      final confirmed = ctrl.confirmCountrySelection();
+      expect(confirmed.code, 'ceb-PH');
+      expect(ctrl.selectedCode, 'ceb-PH');
+
+      // User can go back to voice selection and choose Tagalog
+      ctrl.flipToLanguage();
+      expect(ctrl.popupFace, PopupFace.language);
+      expect(ctrl.navigateDown().code, 'fil-PH');
+      expect(ctrl.selectedCode, 'fil-PH');
+
+      // User flips back to Country and navigates to United States
+      ctrl.flipToCountry();
+      ctrl.navigateCountryDown(); // jumps PH -> US
+      expect(ctrl.currentCountry.code, 'US');
+      expect(ctrl.selectedCode, 'en-US'); // First language of US
+      expect(persistedLang, 'en-US');
+
+      // User navigates to India
+      ctrl.navigateCountryDown(); // jumps US -> IN
+      expect(ctrl.currentCountry.code, 'IN');
+      expect(ctrl.selectedCode, 'en-IN'); // First language of India
+      expect(persistedLang, 'en-IN');
+    });
+
     test('Country Selection 4s inactivity auto-reverts to Voice page then closes', () async {
       int countryTimeouts = 0;
       int closeTimeouts = 0;

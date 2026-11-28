@@ -143,11 +143,21 @@ class _CameraScreenState extends State<CameraScreen>
           _showLanguagePopup &&
           _languageController.popupFace == PopupFace.country) {
         _flipDirection = 1.0;
+        final newLang = _languageController.confirmCountrySelection();
         setState(() {
           _languageController.setPopupFace(PopupFace.language);
+          _modeController.setCountrySelectionOpen(false);
+          _currencyLanguage = newLang.code;
+          _syncCurrencyRegionForLanguage(newLang.code);
         });
+        unawaited(_saveCurrencyLanguagePreference(newLang.code));
+        unawaited(
+          _saveCurrencyCountryPreference(
+            _languageController.selectedCountryCode,
+          ),
+        );
         debugPrint(
-          '[POPUP-TIMEOUT] 4s inactivity on Country Selection -> Auto-flipping back to Language page',
+          '[POPUP-TIMEOUT] 4s inactivity on Country Selection -> Auto-flipping back to Language page (lang=${newLang.code})',
         );
         if (!_isMuted) {
           unawaited(
@@ -355,25 +365,43 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _loadCurrencyLanguagePreference() async {
     try {
+      String? savedCountry;
       final countryFile = await _countryPrefFile();
       if (await countryFile.exists()) {
-        final savedCountry = (await countryFile.readAsString()).trim();
-        _languageController.setCountry(savedCountry);
+        savedCountry = (await countryFile.readAsString()).trim();
       }
       final file = await _languagePrefFile();
+      String? savedLang;
       if (await file.exists()) {
-        final saved = (await file.readAsString()).trim();
-        final isValid = CurrencyLanguageController.isValidCode(saved);
-        if (isValid && mounted) {
-          _languageController.setSelectedCode(saved);
-          setState(() {
-            _currencyLanguage = saved;
-            _syncCurrencyRegionForLanguage(saved);
-          });
-          debugPrint(
-            '[PREF] Loaded currency language: $saved (country=${_languageController.currentCountry.code})',
+        savedLang = (await file.readAsString()).trim();
+      }
+
+      if (savedCountry != null &&
+          kCurrencyCountries.any((c) => c.code == savedCountry)) {
+        _languageController.setCountry(savedCountry);
+      }
+
+      if (savedLang != null &&
+          CurrencyLanguageController.isValidCode(savedLang)) {
+        if (_languageController.currentCountry.languages.any(
+          (l) => l.code == savedLang,
+        )) {
+          _languageController.setSelectedCode(savedLang);
+        } else {
+          _languageController.setSelectedCode(
+            _languageController.currentCountry.languages.first.code,
           );
         }
+      }
+
+      if (mounted) {
+        setState(() {
+          _currencyLanguage = _languageController.selectedCode;
+          _syncCurrencyRegionForLanguage(_currencyLanguage);
+        });
+        debugPrint(
+          '[PREF] Loaded currency: country=${_languageController.currentCountry.code}, lang=$_currencyLanguage',
+        );
       }
     } catch (e) {
       debugPrint('[PREF] Failed to load currency preferences: $e');
@@ -1564,6 +1592,23 @@ class _CameraScreenState extends State<CameraScreen>
     final visibleMs = openedAt != null
         ? DateTime.now().difference(openedAt).inMilliseconds
         : 0;
+
+    // If the widget is closed while on the Country face, confirm the selected
+    // country and ensure its first language is active and persisted.
+    if (_languageController.popupFace == PopupFace.country) {
+      final newLang = _languageController.confirmCountrySelection();
+      _currencyLanguage = newLang.code;
+      _syncCurrencyRegionForLanguage(newLang.code);
+      _languageController.setPopupFace(PopupFace.language);
+      _modeController.setCountrySelectionOpen(false);
+      unawaited(_saveCurrencyLanguagePreference(newLang.code));
+      unawaited(
+        _saveCurrencyCountryPreference(
+          _languageController.selectedCountryCode,
+        ),
+      );
+    }
+
     setState(() => _showLanguagePopup = false);
     _syncPopupStateToNative(false);
     _speechService.setSelectorOpen(false);
@@ -1591,8 +1636,18 @@ class _CameraScreenState extends State<CameraScreen>
       _currentDetections = const [];
       _currentSafetyAssessment = null;
       _showCaptureResult = false;
-      final targetCountry =
-          _currencyRegionController.region == CurrencyRegion.php ? 'PH' : 'IN';
+      final String targetCountry;
+      switch (_currencyRegionController.region) {
+        case CurrencyRegion.usd:
+          targetCountry = 'US';
+          break;
+        case CurrencyRegion.php:
+          targetCountry = 'PH';
+          break;
+        case CurrencyRegion.inr:
+          targetCountry = 'IN';
+          break;
+      }
       unawaited(_currencyModelService.switchCountry(targetCountry));
       debugPrint(
         '[CURRENCY-REGION] Switched to ${_currencyRegionController.region.name.toUpperCase()} '
@@ -1608,14 +1663,21 @@ class _CameraScreenState extends State<CameraScreen>
         isMuted: _isMuted,
         keyAgeMs: keyAgeMs,
       );
-      setState(() {});
+      setState(() {
+        _currencyLanguage = _languageController.selectedCode;
+        _syncCurrencyRegionForLanguage(_currencyLanguage);
+      });
+      unawaited(_saveCurrencyLanguagePreference(_currencyLanguage));
+      unawaited(_saveCurrencyCountryPreference(selectedCountry.code));
       sw.stop();
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
       if (!_isMuted) {
         unawaited(_speechService.speakCountry(selectedCountry.spokenName));
       }
-      debugPrint('[TTS-SEL-UI] dir=up country=${selectedCountry.name}');
+      debugPrint(
+        '[TTS-SEL-UI] dir=up country=${selectedCountry.name} auto-lang=$_currencyLanguage',
+      );
     } else {
       final selected = _languageController.navigateUp(
         isMuted: _isMuted,
@@ -1641,14 +1703,21 @@ class _CameraScreenState extends State<CameraScreen>
         isMuted: _isMuted,
         keyAgeMs: keyAgeMs,
       );
-      setState(() {});
+      setState(() {
+        _currencyLanguage = _languageController.selectedCode;
+        _syncCurrencyRegionForLanguage(_currencyLanguage);
+      });
+      unawaited(_saveCurrencyLanguagePreference(_currencyLanguage));
+      unawaited(_saveCurrencyCountryPreference(selectedCountry.code));
       sw.stop();
       HapticFeedback.selectionClick();
       _resetLanguagePopupTimer();
       if (!_isMuted) {
         unawaited(_speechService.speakCountry(selectedCountry.spokenName));
       }
-      debugPrint('[TTS-SEL-UI] dir=down country=${selectedCountry.name}');
+      debugPrint(
+        '[TTS-SEL-UI] dir=down country=${selectedCountry.name} auto-lang=$_currencyLanguage',
+      );
     } else {
       final selected = _languageController.navigateDown(
         isMuted: _isMuted,
@@ -2459,7 +2528,14 @@ class _CameraScreenState extends State<CameraScreen>
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
                       _languageController.setCountry(country.code);
-                      setState(() {});
+                      setState(() {
+                        _currencyLanguage = _languageController.selectedCode;
+                        _syncCurrencyRegionForLanguage(_currencyLanguage);
+                      });
+                      unawaited(
+                        _saveCurrencyLanguagePreference(_currencyLanguage),
+                      );
+                      unawaited(_saveCurrencyCountryPreference(country.code));
                       _resetLanguagePopupTimer();
                       if (!_isMuted) {
                         unawaited(
@@ -2469,9 +2545,9 @@ class _CameraScreenState extends State<CameraScreen>
                     },
                     child: _buildCountryOptionRow(
                       name: country.name,
-                      subtitle: country.code == 'IN'
-                          ? 'English, ಕನ್ನಡ, हिन्दी'
-                          : 'Bisaya (Cebuano)',
+                      subtitle: country.languages
+                          .map((l) => l.label)
+                          .join(', '),
                       selected: selectedCountryCode == country.code,
                     ),
                   ),
