@@ -137,18 +137,22 @@ class _CameraScreenState extends State<CameraScreen>
     initialCurrencyMode: _isCurrencyMode,
     onSelectorTimeout: () => _closeLanguagePopup(announce: true),
     onCountrySelectorTimeout: () {
-      if (mounted && _showLanguagePopup && _languageController.popupFace == PopupFace.country) {
+      if (mounted &&
+          _showLanguagePopup &&
+          _languageController.popupFace == PopupFace.country) {
         _flipDirection = 1.0;
         setState(() {
           _languageController.setPopupFace(PopupFace.language);
         });
-        debugPrint('[POPUP-TIMEOUT] 4s inactivity on Country Selection -> Auto-flipping back to Language page');
+        debugPrint(
+          '[POPUP-TIMEOUT] 4s inactivity on Country Selection -> Auto-flipping back to Language page',
+        );
         if (!_isMuted) {
-          unawaited(_speechService.speakText(
-            'Returning to language selector',
-            language: 'en-IN',
-            interrupt: false,
-          ));
+          unawaited(
+            _speechService.speakCountry(
+              'Voice. Returning to voice selector.',
+            ),
+          );
         }
       }
     },
@@ -360,7 +364,9 @@ class _CameraScreenState extends State<CameraScreen>
             _currencyLanguage = saved;
             _syncCurrencyRegionForLanguage(saved);
           });
-          debugPrint('[PREF] Loaded currency language: $saved (country=${_languageController.currentCountry.code})');
+          debugPrint(
+            '[PREF] Loaded currency language: $saved (country=${_languageController.currentCountry.code})',
+          );
         }
       }
     } catch (e) {
@@ -844,11 +850,14 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
-    final hasVisibleCurrency = activeDetections.isNotEmpty &&
+    final hasVisibleCurrency =
+        activeDetections.isNotEmpty &&
         assessment.status != AnnouncementSafetyStatus.empty;
     final names = activeDetections.map((d) => d.denomination).toList()..sort();
     final String currentSignature = names.join(',');
-    final bool isAlreadyRecognized = _lastSpokenSignature.isNotEmpty && _lastSpokenSignature == currentSignature;
+    final bool isAlreadyRecognized =
+        _lastSpokenSignature.isNotEmpty &&
+        _lastSpokenSignature == currentSignature;
     final isConfirmedOrSpeaking = _isSpeakingCurrency || isAlreadyRecognized;
 
     if (hasVisibleCurrency && !isConfirmedOrSpeaking) {
@@ -901,7 +910,8 @@ class _CameraScreenState extends State<CameraScreen>
 
     // 1. CONFIRMED CURRENCY ANNOUNCEMENT
     if (assessment.isTotalConfirmed) {
-      final names = detections.map((d) => '${d.denomination}:confirmed').toList()..sort();
+      final names =
+          detections.map((d) => '${d.denomination}:confirmed').toList()..sort();
       final String signature = 'CONFIRMED|${names.join(',')}';
       const int requiredFrames = 2;
       const int reannounceSec = 5;
@@ -931,7 +941,8 @@ class _CameraScreenState extends State<CameraScreen>
     // 2. UNCONFIRMED / DIFFICULT TO DENOMINATE GUIDANCE ANNOUNCEMENT
     // Spoken when currency is visible but cannot be safely confirmed (covered, conflict, or unclear angle).
     // Tells the blind user what is happening instead of leaving them in silence!
-    final String signature = 'GUIDANCE|${assessment.status.name}|${assessment.spokenMessage}';
+    final String signature =
+        'GUIDANCE|${assessment.status.name}|${assessment.spokenMessage}';
     const int requiredFrames = 3;
     const int reannounceSec = 6;
 
@@ -1014,7 +1025,9 @@ class _CameraScreenState extends State<CameraScreen>
         try {
           await camera.setFlashMode(FlashMode.torch);
         } catch (e) {
-          debugPrint('[AUTO-FLASH] Re-assert torch after currency capture error: $e');
+          debugPrint(
+            '[AUTO-FLASH] Re-assert torch after currency capture error: $e',
+          );
         }
       }
       final imageBytes = await photo.readAsBytes();
@@ -1048,7 +1061,8 @@ class _CameraScreenState extends State<CameraScreen>
           assessment.reasons.contains('FOREIGN_CURRENCY_DETECTED') ||
           assessment.reasons.contains('UNRECOGNISED_CURRENCY') ||
           assessment.reasons.contains('IDENTITY_UNKNOWN');
-      if (assessment.status == AnnouncementSafetyStatus.empty && !hasSpecialStatus) {
+      if (assessment.status == AnnouncementSafetyStatus.empty &&
+          !hasSpecialStatus) {
         HapticFeedback.vibrate();
         await _speechService.speakText(
           CurrencySpeechFormatter.formatEmptyPrompt(_currencyLanguage),
@@ -1082,12 +1096,14 @@ class _CameraScreenState extends State<CameraScreen>
     bool isReread = false,
   }) async {
     // If camera is still initializing (e.g. app just launched or resumed), wait briefly
-    for (int i = 0;
-        i < 25 &&
-            (!_cameraReady ||
-                _cameraController == null ||
-                !_cameraController!.value.isInitialized);
-        i++) {
+    for (
+      int i = 0;
+      i < 25 &&
+          (!_cameraReady ||
+              _cameraController == null ||
+              !_cameraController!.value.isInitialized);
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 40));
     }
 
@@ -1191,7 +1207,8 @@ class _CameraScreenState extends State<CameraScreen>
       XFile? photo;
       Object? lastCaptureError;
       for (int attempt = 0; attempt < 3; attempt++) {
-        if (!mounted || !_modeController.isOcrGenerationValid(captureGen)) return;
+        if (!mounted || !_modeController.isOcrGenerationValid(captureGen))
+          return;
         try {
           photo = await camera.takePicture();
           if (photo != null) break;
@@ -1206,14 +1223,18 @@ class _CameraScreenState extends State<CameraScreen>
       _isTakingPicture = false;
 
       if (photo == null) {
-        throw Exception('takePicture failed after 3 attempts: $lastCaptureError');
+        throw Exception(
+          'takePicture failed after 3 attempts: $lastCaptureError',
+        );
       }
 
       if (_isTorchOn) {
         try {
           await camera.setFlashMode(FlashMode.torch);
         } catch (e) {
-          debugPrint('[AUTO-FLASH] Re-assert torch after OCR capture error: $e');
+          debugPrint(
+            '[AUTO-FLASH] Re-assert torch after OCR capture error: $e',
+          );
         }
       }
       final imageBytes = await photo.readAsBytes();
@@ -1328,17 +1349,18 @@ class _CameraScreenState extends State<CameraScreen>
         }
         return confirmed;
       } catch (e) {
-        debugPrint('[AUTO-FLASH] CameraController setFlashMode($enabled) error: $e');
+        debugPrint(
+          '[AUTO-FLASH] CameraController setFlashMode($enabled) error: $e',
+        );
         return false;
       }
     }
     if (!enabled) {
       try {
         const channel = MethodChannel('vision_assistant/flashlight_sensor');
-        final ok = await channel.invokeMethod<bool>(
-          'setTorchFallback',
-          {'enabled': false},
-        );
+        final ok = await channel.invokeMethod<bool>('setTorchFallback', {
+          'enabled': false,
+        });
         if (mounted) {
           setState(() => _isTorchOn = false);
         }
@@ -1425,10 +1447,8 @@ class _CameraScreenState extends State<CameraScreen>
     );
     if (!_isMuted) {
       unawaited(
-        _speechService.speakText(
-          'Language selector',
-          language: 'en-IN',
-          interrupt: true,
+        _speechService.speakCountry(
+          'Voice selector',
         ),
       );
     }
@@ -1474,9 +1494,11 @@ class _CameraScreenState extends State<CameraScreen>
       });
       final country = _languageController.currentCountry;
       if (!_isMuted) {
-        unawaited(_speechService.speakCountry(country.spokenName));
+        unawaited(_speechService.speakCountry('Country. ${country.spokenName}'));
       }
-      debugPrint('[POPUP-SWIPE] Swiped left: flipped to Country Selection (${country.name})');
+      debugPrint(
+        '[POPUP-SWIPE] Swiped left: flipped to Country Selection (${country.name})',
+      );
     }
   }
 
@@ -1501,16 +1523,13 @@ class _CameraScreenState extends State<CameraScreen>
 
       if (!_isMuted) {
         unawaited(
-          _speechService.speakText(
-            '${country.spokenName}. ${newLang.spokenConfirm}',
-            language: newLang.code,
-            interrupt: true,
-            allowDuringSelector: true,
+          _speechService.speakCountry(
+            'Voice. ${country.spokenName} selected. ${newLang.spokenConfirm}',
           ),
         );
       }
       debugPrint(
-        '[POPUP-SWIPE] Swiped right: confirmed country=${country.name}, lang=${newLang.code}, flipped back to Language Selection',
+        '[POPUP-SWIPE] Swiped right: confirmed country=${country.name}, lang=${newLang.code}, flipped back to Voice',
       );
     }
   }
@@ -1890,9 +1909,14 @@ class _CameraScreenState extends State<CameraScreen>
                                     BoxShadow(
                                       color:
                                           (_isCurrencyMode
-                                                  ? (_currentDetections.isNotEmpty
-                                                        ? const Color(0xFF00E676)
-                                                        : const Color(0xFFFFD600))
+                                                  ? (_currentDetections
+                                                            .isNotEmpty
+                                                        ? const Color(
+                                                            0xFF00E676,
+                                                          )
+                                                        : const Color(
+                                                            0xFFFFD600,
+                                                          ))
                                                   : const Color(0xFF29B6F6))
                                               .withValues(alpha: 0.6),
                                       blurRadius: 6,
@@ -2235,47 +2259,36 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Widget _buildLanguageSelectorPopup() {
-    final face = _languageController.popupFace;
+    final isLanguageFace = (_languageController.popupFace == PopupFace.language);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _resetLanguagePopupTimer(),
       onHorizontalDragStart: _onPopupDragStart,
       onHorizontalDragUpdate: _onPopupDragUpdate,
       onHorizontalDragEnd: _onPopupDragEnd,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 380),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
-          return Stack(
+      child: TweenAnimationBuilder<double>(
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeInOutCubic,
+        tween: Tween<double>(
+          begin: isLanguageFace ? 0.0 : 1.0,
+          end: isLanguageFace ? 0.0 : 1.0,
+        ),
+        builder: (context, value, child) {
+          final isFront = value < 0.5;
+          final double baseAngle =
+              isFront ? (value * math.pi) : ((value - 1.0) * math.pi);
+          final double rotationAngle = _flipDirection * baseAngle;
+
+          return Transform(
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0012)
+              ..rotateY(rotationAngle),
             alignment: Alignment.center,
-            children: <Widget>[
-              ...previousChildren,
-              if (currentChild != null) currentChild,
-            ],
+            child: isFront
+                ? _buildLanguageFace(key: const ValueKey(PopupFace.language))
+                : _buildCountryFace(key: const ValueKey(PopupFace.country)),
           );
         },
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          final isEntering = (child.key == ValueKey(_languageController.popupFace));
-          return AnimatedBuilder(
-            animation: animation,
-            builder: (context, _) {
-              final double angle = isEntering
-                  ? -_flipDirection * (1.0 - animation.value) * (math.pi / 2)
-                  : _flipDirection * (1.0 - animation.value) * (math.pi / 2);
-              return Transform(
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0015)
-                  ..rotateY(angle),
-                alignment: Alignment.center,
-                child: child,
-              );
-            },
-          );
-        },
-        child: face == PopupFace.language
-            ? _buildLanguageFace(key: const ValueKey(PopupFace.language))
-            : _buildCountryFace(key: const ValueKey(PopupFace.country)),
       ),
     );
   }
@@ -2294,6 +2307,7 @@ class _CameraScreenState extends State<CameraScreen>
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             width: 252,
+            constraints: const BoxConstraints(minHeight: 225),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.72),
@@ -2385,11 +2399,14 @@ class _CameraScreenState extends State<CameraScreen>
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             width: 252,
+            constraints: const BoxConstraints(minHeight: 225),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.4)),
+              border: Border.all(
+                color: const Color(0xFF00E676).withValues(alpha: 0.4),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.35),
