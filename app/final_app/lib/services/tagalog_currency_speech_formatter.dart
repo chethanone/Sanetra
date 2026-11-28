@@ -150,6 +150,10 @@ class TagalogCurrencySpeechFormatter {
         return 'Hindi ito pera ng Pilipinas. Pakisuyong magpakita ng perang piso.';
       }
       if (assessment.status == AnnouncementSafetyStatus.conflictingOrUncertain) {
+        if (assessment.reasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
+            assessment.reasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT')) {
+          return 'Natatakpan o hindi buo ang perang papel. Pakisuyong ipakita nang buo ang pera.';
+        }
         if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
             assessment.reasons.contains('UNCERTAIN_COUNT') ||
             assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {
@@ -161,6 +165,10 @@ class TagalogCurrencySpeechFormatter {
     }
 
     if (assessment.status == AnnouncementSafetyStatus.conflictingOrUncertain) {
+      if (assessment.reasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
+          assessment.reasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT')) {
+        return 'Natatakpan o hindi buo ang perang papel. Pakisuyong ipakita nang buo ang pera.';
+      }
       if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
           assessment.reasons.contains('UNCERTAIN_COUNT') ||
           assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {

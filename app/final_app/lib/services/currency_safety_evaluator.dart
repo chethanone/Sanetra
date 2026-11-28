@@ -226,14 +226,18 @@ class CurrencySafetyEvaluator {
           (d.denomination == 'INR_2_COIN' && d.suppressedConflictClassName == 'INR_1_COIN')) &&
           (d.confidence >= 0.45 && d.classMargin >= 0.12);
       final bool isSuppressedPhpCoinConflict = (d.denomination.startsWith('PHP_COIN_') &&
-          d.suppressedConflictClassName.startsWith('PHP_COIN_') &&
-          d.confidence >= 0.85 &&
-          d.classMargin >= 0.45);
+          d.confidence >= 0.50 &&
+          d.classMargin >= 0.15);
+      final bool isSuppressedPhpNoteConflict = (d.denomination.startsWith('PHP_') &&
+          !d.isCoin &&
+          d.confidence >= 0.50 &&
+          d.classMargin >= 0.15);
       final bool hasSuppressedConflict =
           d.suppressedConflictConfidence >= CurrencyModelService.candidateMaxSuppressedConflict &&
           !isSuppressed25Conflict &&
           !isSuppressed12Conflict &&
-          !isSuppressedPhpCoinConflict;
+          !isSuppressedPhpCoinConflict &&
+          !isSuppressedPhpNoteConflict;
 
       final double areaFrac = frameArea > 0.0 ? d.area / frameArea : 1.0;
       final double coinAspect = (d.isCoin && d.width > 0.0 && d.height > 0.0)
@@ -256,7 +260,9 @@ class CurrencySafetyEvaluator {
           (enclosedByOversizedNote || !qualifiesAsGenuineCoinOnNote);
 
       final double minConf = d.isCoin
-          ? CurrencyModelService.candidateCoinConfirmConfThreshold
+          ? (d.denomination.startsWith('PHP_COIN_')
+              ? 0.52
+              : CurrencyModelService.candidateCoinConfirmConfThreshold)
           : CurrencyModelService.candidateConfirmConfThreshold;
       final double minMargin = d.isCoin
           ? CurrencyModelService.candidateCoinMinClassMargin

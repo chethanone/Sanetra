@@ -124,6 +124,10 @@ class PhpCurrencySpeechFormatter {
         return 'Dili kini kwarta sa Pilipinas. Palihug ipakita ang kwarta nga piso.';
       }
       if (assessment.status == AnnouncementSafetyStatus.conflictingOrUncertain) {
+        if (assessment.reasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
+            assessment.reasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT')) {
+          return 'Gitabonan o dili makita ang tibuok kwarta. Palihug ipakita ang tibuok papel nga kwarta.';
+        }
         if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
             assessment.reasons.contains('UNCERTAIN_COUNT') ||
             assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {
@@ -135,6 +139,10 @@ class PhpCurrencySpeechFormatter {
     }
 
     if (assessment.status == AnnouncementSafetyStatus.conflictingOrUncertain) {
+      if (assessment.reasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
+          assessment.reasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT')) {
+        return 'Gitabonan o dili makita ang tibuok kwarta. Palihug ipakita ang tibuok papel nga kwarta.';
+      }
       if (assessment.reasons.contains('MERGED_BOX_SUSPECTED') ||
           assessment.reasons.contains('UNCERTAIN_COUNT') ||
           assessment.reasons.contains('OVERLAPPING_BANKNOTES')) {

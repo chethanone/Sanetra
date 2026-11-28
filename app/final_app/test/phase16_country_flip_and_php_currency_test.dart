@@ -864,5 +864,173 @@ void main() {
         'Walang nakitang pera ng Pilipinas. Pakisuyong ilapit nang kaunti.',
       );
     });
+
+    test('Hand-held Philippine coins on open palm or held by fingers confirm reliably', () {
+      // Coin on palm with realistic hand confidence 0.56, margin 0.22, and suppressedConflictConf 0.28
+      final handHeldCoin = CurrencyDetection(
+        classId: 100,
+        denomination: 'PHP_COIN_1_PISO',
+        value: 1,
+        confidence: 0.56,
+        classMargin: 0.22,
+        suppressedConflictClassName: 'PHP_COIN_5_PISO',
+        suppressedConflictConfidence: 0.28,
+        x1: 100,
+        y1: 100,
+        x2: 220,
+        y2: 220,
+        type: 'coin',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [handHeldCoin],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, AnnouncementSafetyStatus.confirmedSingle);
+      expect(assessment.screenedDetections.length, 1);
+      expect(assessment.reasons.contains('CROSS_CLASS_CONFLICT'), isFalse);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessment, language: 'ceb-PH'),
+        'Usa ka piso nga sensilyo.',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessment, language: 'fil-PH'),
+        'Isang pisong barya.',
+      );
+    });
+
+    test('Multiple hand-held Philippine coins and notes confirm and sum accurately', () {
+      final coin5 = CurrencyDetection(
+        classId: 101,
+        denomination: 'PHP_COIN_5_PISO',
+        value: 5,
+        confidence: 0.55,
+        classMargin: 0.20,
+        suppressedConflictConfidence: 0.26,
+        x1: 50,
+        y1: 50,
+        x2: 150,
+        y2: 150,
+        type: 'coin',
+      );
+      final coin10 = CurrencyDetection(
+        classId: 102,
+        denomination: 'PHP_COIN_10_PISO',
+        value: 10,
+        confidence: 0.62,
+        classMargin: 0.28,
+        x1: 200,
+        y1: 50,
+        x2: 320,
+        y2: 170,
+        type: 'coin',
+      );
+
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [coin5, coin10],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      expect(assessment.status, AnnouncementSafetyStatus.confirmedMultiple);
+      expect(assessment.confirmedTotalRupees, 15);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessment, language: 'ceb-PH'),
+        contains("Kinatibuk-an, napulo'g lima ka piso"),
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessment, language: 'fil-PH'),
+        contains('Kabuuan, labinlimang piso'),
+      );
+    });
+
+    test('Hand-held Philippine banknotes (Paper & Polymer) confirm with edge grip', () {
+      final paperNote = CurrencyDetection(
+        classId: 200,
+        denomination: 'PHP_PAPER_20',
+        value: 20,
+        confidence: 0.74,
+        classMargin: 0.42,
+        suppressedConflictConfidence: 0.26,
+        x1: 40,
+        y1: 100,
+        x2: 360,
+        y2: 240,
+        type: 'banknote',
+      );
+
+      final assessNote = CurrencySafetyEvaluator.evaluate(
+        [paperNote],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+      expect(assessNote.status, AnnouncementSafetyStatus.confirmedSingle);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessNote, language: 'ceb-PH'),
+        'Usa ka kawhaan ka piso nga papel.',
+      );
+
+      final polymerNote = CurrencyDetection(
+        classId: 209,
+        denomination: 'PHP_POLYMER_1000',
+        value: 1000,
+        confidence: 0.82,
+        classMargin: 0.50,
+        suppressedConflictConfidence: 0.27,
+        x1: 50,
+        y1: 80,
+        x2: 380,
+        y2: 220,
+        type: 'banknote',
+      );
+
+      final assessPoly = CurrencySafetyEvaluator.evaluate(
+        [polymerNote],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+      expect(assessPoly.status, AnnouncementSafetyStatus.confirmedSingle);
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessPoly, language: 'ceb-PH'),
+        'Usa ka libo ka piso nga polymer nga papel.',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(assessPoly, language: 'fil-PH'),
+        'Isang libong pisong polymer na papel.',
+      );
+    });
+
+    test('Hand-held severely occluded note provides natural uncover guidance', () {
+      final occludedAssess = CurrencySafetyAssessment(
+        status: AnnouncementSafetyStatus.conflictingOrUncertain,
+        screenedDetections: const [],
+        isTotalConfirmed: false,
+        confirmedTotalRupees: null,
+        visibleDetectedSumRupees: 0,
+        confirmedCount: 0,
+        tentativeCount: 0,
+        conflictingCount: 1,
+        hasUncertainCount: false,
+        reasons: const {'TRUNCATED_OR_OCCLUDED_NOTE'},
+        spokenMessage: 'Note covered',
+        bannerHeadline: 'NOTE COVERED',
+        bannerSubtitle: 'Show full note',
+      );
+
+      expect(
+        CurrencySpeechFormatter.formatAssessment(occludedAssess, language: 'ceb-PH'),
+        'Gitabonan o dili makita ang tibuok kwarta. Palihug ipakita ang tibuok papel nga kwarta.',
+      );
+      expect(
+        CurrencySpeechFormatter.formatAssessment(occludedAssess, language: 'fil-PH'),
+        'Natatakpan o hindi buo ang perang papel. Pakisuyong ipakita nang buo ang pera.',
+      );
+    });
   });
 }

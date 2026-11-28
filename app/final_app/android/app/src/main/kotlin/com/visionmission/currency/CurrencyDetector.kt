@@ -1720,9 +1720,12 @@ class CurrencyDetector(
             val isSuppressed12Conflict = ((d.className == "INR_1_COIN" && d.suppressedConflictClassName == "INR_2_COIN") ||
                 (d.className == "INR_2_COIN" && d.suppressedConflictClassName == "INR_1_COIN")) &&
                 (d.confidence >= 0.45f && d.classMargin >= 0.12f)
+            val isSuppressedPhpCoinConflict = d.className.startsWith("PHP_COIN_") &&
+                (d.confidence >= 0.50f && d.classMargin >= 0.15f)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_COIN_CONFLICT_CONF &&
                 !isSuppressed25Conflict &&
                 !isSuppressed12Conflict &&
+                !isSuppressedPhpCoinConflict &&
                 (d.confidence - d.suppressedConflictConfidence < 0.15f)
             val enclosedByOversizedNote =
                 frameArea > 0f && maxEnclosingNoteAreaFrac >= CANDIDATE_SPURIOUS_WRAPPER_NOTE_MIN_AREA_FRAC

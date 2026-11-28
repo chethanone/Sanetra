@@ -577,7 +577,12 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _loadModels() async {
     // 1. Currency Model
     try {
-      await _currencyModelService.loadModel(useCandidate: true);
+      final targetCountry =
+          _currencyRegionController.region == CurrencyRegion.php ? 'PH' : 'IN';
+      await _currencyModelService.loadModel(
+        useCandidate: true,
+        countryCode: targetCountry,
+      );
       _currencyTracker = BanknoteTracker(
         candidateMode: _currencyModelService.isCandidateMode,
       );
@@ -725,13 +730,6 @@ class _CameraScreenState extends State<CameraScreen>
         final frameEpoch = _currencyInferenceEpoch;
         final frameRegion = _currencyRegionController.region;
         final frameRegionEpoch = _currencyRegionController.regionEpoch;
-
-        // Strict cross-currency isolation: never run INR ONNX detectors when
-        // Philippine Peso (PHP / Bisaya) region is active.
-        if (frameRegion == CurrencyRegion.php) {
-          _isProcessingFrame = false;
-          return;
-        }
 
         try {
           final sensorOrientation = controller.description.sensorOrientation;
@@ -1593,6 +1591,9 @@ class _CameraScreenState extends State<CameraScreen>
       _currentDetections = const [];
       _currentSafetyAssessment = null;
       _showCaptureResult = false;
+      final targetCountry =
+          _currencyRegionController.region == CurrencyRegion.php ? 'PH' : 'IN';
+      unawaited(_currencyModelService.switchCountry(targetCountry));
       debugPrint(
         '[CURRENCY-REGION] Switched to ${_currencyRegionController.region.name.toUpperCase()} '
         '(symbol=${_currencyRegionController.symbol}, regionEpoch=${_currencyRegionController.regionEpoch})',
