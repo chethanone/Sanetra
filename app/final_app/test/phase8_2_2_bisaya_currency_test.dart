@@ -211,7 +211,7 @@ void main() {
     test('Supports India 3 languages and Philippines Bisaya with card flip', () {
       expect(
         kCurrencyLanguages.map((l) => l.code).toList(),
-        ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH', 'fil-PH'],
+        ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH', 'fil-PH', 'en-US'],
       );
       expect(kCurrencyLanguages.any((l) => l.label == 'Bisaya'), isTrue);
       expect(kCurrencyLanguages.any((l) => l.label == 'Tagalog'), isTrue);

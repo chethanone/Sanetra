@@ -353,17 +353,22 @@ class CurrencyModelService {
 
     try {
       final bool isPhilippines = targetCountry == 'PH';
+      final bool isUsa = targetCountry == 'US';
       final bool candidate = forceProductionBaseline ? false : (useCandidate ?? isCandidateBuild);
       final String coinAsset = isPhilippines
           ? 'assets/models/currency/philippines/philippine_coin_yolov8n.onnx'
-          : (candidate
-              ? candidateCoinAsset
-              : 'assets/models/currency/indian_coin_yolov8n.onnx');
+          : (isUsa
+              ? 'assets/models/currency/usa/usa_coin_yolov8n.onnx'
+              : (candidate
+                  ? candidateCoinAsset
+                  : 'assets/models/currency/indian_coin_yolov8n.onnx'));
       final String banknoteAsset = isPhilippines
           ? 'assets/models/currency/philippines/philippine_banknote_yolov8n.onnx'
-          : (candidate
-              ? 'assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx'
-              : 'assets/models/currency/indian_banknote_yolov8n.onnx');
+          : (isUsa
+              ? 'assets/models/currency/usa/usa_banknote_yolov8n.onnx'
+              : (candidate
+                  ? 'assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx'
+                  : 'assets/models/currency/indian_banknote_yolov8n.onnx'));
 
       debugPrint('[CURRENCY-SERVICE] Initializing native ONNX currency models (Country=$targetCountry, CandidateReq=$candidate, ForceProd=$forceProductionBaseline)...');
       debugPrint('  Coin asset: $coinAsset');
@@ -378,7 +383,7 @@ class CurrencyModelService {
       });
 
       final bool nativeCandidateMode = res?['isCandidateMode'] == true;
-      if (!isPhilippines && candidate && !forceProductionBaseline && !nativeCandidateMode) {
+      if (!isPhilippines && !isUsa && candidate && !forceProductionBaseline && !nativeCandidateMode) {
         throw StateError(
           'Sanetra refused to start currency recognition: Android did not activate the validated final currency pipeline. '
           'This prevents fallback to the legacy detector without identity verification.',

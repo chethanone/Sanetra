@@ -4,11 +4,15 @@ import 'currency_model_service.dart';
 ///
 /// Mapping:
 /// - `en-IN`, `kn-IN`, `hi-IN` -> [CurrencyRegion.inr] (`₹`, Indian Rupee)
-/// - `ceb-PH`                  -> [CurrencyRegion.php] (`₱`, Philippine Peso)
-enum CurrencyRegion { inr, php }
+/// - `ceb-PH`, `fil-PH`, `tl-PH` -> [CurrencyRegion.php] (`₱`, Philippine Peso)
+/// - `en-US`                   -> [CurrencyRegion.usd] (`$`, US Dollar)
+enum CurrencyRegion { inr, php, usd }
 
 /// Resolve the active [CurrencyRegion] from a currency language code.
 CurrencyRegion currencyRegionForLanguage(String languageCode) {
+  if (languageCode == 'en-US') {
+    return CurrencyRegion.usd;
+  }
   return (languageCode == 'ceb-PH' || languageCode == 'fil-PH' || languageCode == 'tl-PH')
       ? CurrencyRegion.php
       : CurrencyRegion.inr;
@@ -16,7 +20,14 @@ CurrencyRegion currencyRegionForLanguage(String languageCode) {
 
 /// Currency symbol for [region].
 String currencySymbolForRegion(CurrencyRegion region) {
-  return region == CurrencyRegion.php ? '₱' : '₹';
+  switch (region) {
+    case CurrencyRegion.usd:
+      return '\$';
+    case CurrencyRegion.php:
+      return '₱';
+    case CurrencyRegion.inr:
+      return '₹';
+  }
 }
 
 /// Canonical allowlist of Indian Rupee (INR) classes.
@@ -86,14 +97,53 @@ const Map<String, int> kPhpSentimoValues = {
   'PHP_OLD_DEMONETIZED': 0,
 };
 
+/// Canonical allowlist of US Dollar (USD) classes (banknotes and coins).
+const Set<String> kUsdDenominationAllowlist = {
+  'USD_1',
+  'USD_2',
+  'USD_5',
+  'USD_10',
+  'USD_20',
+  'USD_50',
+  'USD_100',
+  'USD_COIN_1_CENT',
+  'USD_COIN_5_CENT',
+  'USD_COIN_10_CENT',
+  'USD_COIN_25_CENT',
+  'USD_COIN_50_CENT',
+  'USD_COIN_1_DOLLAR',
+};
+
+/// Exact monetary value in integer **cents** (`100 cents = $1.00`) for
+/// every supported US Dollar class.
+const Map<String, int> kUsdCentsValues = {
+  'USD_COIN_1_CENT': 1,
+  'USD_COIN_5_CENT': 5,
+  'USD_COIN_10_CENT': 10,
+  'USD_COIN_25_CENT': 25,
+  'USD_COIN_50_CENT': 50,
+  'USD_COIN_1_DOLLAR': 100,
+  'USD_1': 100,
+  'USD_2': 200,
+  'USD_5': 500,
+  'USD_10': 1000,
+  'USD_20': 2000,
+  'USD_50': 5000,
+  'USD_100': 10000,
+};
+
 /// Strict region allowlist guard: returns `true` iff [denomination] belongs
 /// exclusively to [region].
 bool isDenominationAllowedForRegion(String denomination, CurrencyRegion region) {
   final upper = denomination.toUpperCase();
-  if (region == CurrencyRegion.php) {
-    return kPhpDenominationAllowlist.contains(upper);
+  switch (region) {
+    case CurrencyRegion.usd:
+      return kUsdDenominationAllowlist.contains(upper);
+    case CurrencyRegion.php:
+      return kPhpDenominationAllowlist.contains(upper);
+    case CurrencyRegion.inr:
+      return kInrDenominationAllowlist.contains(upper);
   }
-  return kInrDenominationAllowlist.contains(upper);
 }
 
 /// Filter raw [detections] so cross-currency objects from the unselected region
@@ -108,7 +158,7 @@ List<CurrencyDetection> filterDetectionsForRegion(
 }
 
 /// Generation-guarded currency region state controller.
-/// Every INR <-> PHP transition increments [regionEpoch] so in-flight inference
+/// Every INR <-> PHP <-> USD transition increments [regionEpoch] so in-flight inference
 /// results from the previous region are discarded before tracking or speech.
 class CurrencyRegionController {
   CurrencyRegionController({String initialLanguage = 'en-IN'})

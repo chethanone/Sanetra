@@ -26,11 +26,17 @@ class CurrencyDetector(
     val countryCode: String = "IN"
 ) : AutoCloseable {
 
-    val activeBanknoteClasses: List<String> =
-        if (countryCode == "PH") PHILIPPINE_BANKNOTE_CLASSES else BANKNOTE_CLASSES
+    val activeBanknoteClasses: List<String> = when (countryCode) {
+        "PH" -> PHILIPPINE_BANKNOTE_CLASSES
+        "US" -> USA_BANKNOTE_CLASSES
+        else -> BANKNOTE_CLASSES
+    }
 
-    val activeCoinClasses: List<String> =
-        if (countryCode == "PH") PHILIPPINE_COIN_CLASSES else COIN_CLASSES
+    val activeCoinClasses: List<String> = when (countryCode) {
+        "PH" -> PHILIPPINE_COIN_CLASSES
+        "US" -> USA_COIN_CLASSES
+        else -> COIN_CLASSES
+    }
 
     companion object {
         val PHILIPPINE_BANKNOTE_CLASSES = listOf(
@@ -52,6 +58,25 @@ class CurrencyDetector(
             "PHP_COIN_10_PISO",
             "PHP_COIN_20_PISO",
             "PHP_COIN_025_SENTIMO"
+        )
+
+        val USA_BANKNOTE_CLASSES = listOf(
+            "USD_1",
+            "USD_2",
+            "USD_5",
+            "USD_10",
+            "USD_20",
+            "USD_50",
+            "USD_100"
+        )
+
+        val USA_COIN_CLASSES = listOf(
+            "USD_COIN_1_CENT",
+            "USD_COIN_5_CENT",
+            "USD_COIN_10_CENT",
+            "USD_COIN_25_CENT",
+            "USD_COIN_50_CENT",
+            "USD_COIN_1_DOLLAR"
         )
         val UNIFIED_10_CLASSES = listOf(
             "INR_10",
@@ -166,6 +191,25 @@ class CurrencyDetector(
             CoinSpec("PHP_COIN_5_PISO", 5, 25.0f, "Nickel-plated steel", shape = "Round / 2019 Nonagon (9-sided)"),
             CoinSpec("PHP_COIN_10_PISO", 10, 27.0f, "Nickel-plated steel", shape = "Milled edge circular"),
             CoinSpec("PHP_COIN_20_PISO", 20, 28.0f, "Bimetallic (Nickel-plated steel center, Bronze-plated steel ring)", shape = "Plain with micro-text circular")
+        )
+
+        val ALL_USA_BANKNOTE_SPECS = listOf(
+            BanknoteSpec("USD_1", 1, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Greenish", "George Washington / Great Seal"),
+            BanknoteSpec("USD_2", 2, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Greenish", "Thomas Jefferson / Declaration of Independence"),
+            BanknoteSpec("USD_5", 5, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Purple-Gray", "Abraham Lincoln / Lincoln Memorial"),
+            BanknoteSpec("USD_10", 10, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Orange-Yellow", "Alexander Hamilton / US Treasury Building"),
+            BanknoteSpec("USD_20", 20, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Green-Peach", "Andrew Jackson / White House"),
+            BanknoteSpec("USD_50", 50, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Red-Blue", "Ulysses S. Grant / US Capitol"),
+            BanknoteSpec("USD_100", 100, "FEDERAL_RESERVE_NOTE", 156f, 66.3f, "Teal-Blue", "Benjamin Franklin / Independence Hall")
+        )
+
+        val ALL_USA_COIN_SPECS = listOf(
+            CoinSpec("USD_COIN_1_CENT", 1, 19.05f, "Penny (Copper-plated Zinc)"),
+            CoinSpec("USD_COIN_5_CENT", 5, 21.21f, "Nickel (Cupronickel)"),
+            CoinSpec("USD_COIN_10_CENT", 10, 17.91f, "Dime (Cupronickel)"),
+            CoinSpec("USD_COIN_25_CENT", 25, 24.26f, "Quarter (Cupronickel)"),
+            CoinSpec("USD_COIN_50_CENT", 50, 30.61f, "Half Dollar (Cupronickel)"),
+            CoinSpec("USD_COIN_1_DOLLAR", 100, 26.50f, "Dollar Coin (Manganese Brass)")
         )
 
         // Validation-calibrated Phase 4L.5 / 4M candidate banknote thresholds
@@ -597,9 +641,9 @@ class CurrencyDetector(
             // Reject extreme non-banknote aspect ratios (allow 0.45 to 4.5 for angled/cross notes)
             if (aspectRatio > 4.5f) return@filter false
 
-            // Philippine currency anti-background filter: Reject tiny background objects,
+            // Philippine and USA currency anti-background filter: Reject tiny background objects,
             // non-banknote square-ish shapes (books, screens, plates), and flat featureless surfaces.
-            if (countryCode == "PH") {
+            if (countryCode == "PH" || countryCode == "US") {
                 if (noteAreaFrac < 0.012f && note.confidence < 0.75f) return@filter false
                 if ((aspectRatio < 1.25f || aspectRatio > 3.60f) && note.confidence < 0.85f) return@filter false
                 val textureStdDev = analyzeBanknoteTextureStdDev(prep.orientedBitmap, note.box)
@@ -1469,8 +1513,8 @@ class CurrencyDetector(
             reasons.addAll(d.uncertaintyReasons)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_CONFLICT_CONF &&
                 (d.confidence - d.suppressedConflictConfidence < 0.15f)
-            val minConfReq = if (countryCode == "PH") 0.58f else CANDIDATE_CONFIRM_CONF
-            val minMarginReq = if (countryCode == "PH") 0.20f else CANDIDATE_MIN_CLASS_MARGIN
+            val minConfReq = if (countryCode == "PH" || countryCode == "US") 0.58f else CANDIDATE_CONFIRM_CONF
+            val minMarginReq = if (countryCode == "PH" || countryCode == "US") 0.20f else CANDIDATE_MIN_CLASS_MARGIN
             val isLowConf = d.confidence < minConfReq
             val isLowMargin = d.classMargin < minMarginReq
             val hasSplitDisagreement = d.uncertaintyReasons.contains("HAND_OCCLUDED_SPLIT_DISAGREEMENT")

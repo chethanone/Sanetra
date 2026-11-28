@@ -61,13 +61,22 @@ const List<CurrencyLanguageOption> kPhilippineLanguages = [
   ),
 ];
 
-/// Supported country regions: 1. India, 2. Philippines.
+/// United States languages (English).
+const List<CurrencyLanguageOption> kUsaLanguages = [
+  CurrencyLanguageOption(
+    code: 'en-US',
+    label: 'English',
+    spokenConfirm: 'English',
+  ),
+];
+
+/// Supported country regions: 1. India, 2. Philippines, 3. United States.
 const List<CurrencyCountryOption> kCurrencyCountries = [
   CurrencyCountryOption(
     code: 'IN',
     name: 'India',
     spokenName: 'India',
-    flag: '',
+    flag: '🇮🇳',
     languages: kIndianLanguages,
     defaultLanguage: 'en-IN',
   ),
@@ -75,9 +84,17 @@ const List<CurrencyCountryOption> kCurrencyCountries = [
     code: 'PH',
     name: 'Philippines',
     spokenName: 'Philippines',
-    flag: '',
+    flag: '🇵🇭',
     languages: kPhilippineLanguages,
     defaultLanguage: 'ceb-PH',
+  ),
+  CurrencyCountryOption(
+    code: 'US',
+    name: 'United States',
+    spokenName: 'United States',
+    flag: '🇺🇸',
+    languages: kUsaLanguages,
+    defaultLanguage: 'en-US',
   ),
 ];
 
@@ -85,6 +102,7 @@ const List<CurrencyCountryOption> kCurrencyCountries = [
 const List<CurrencyLanguageOption> kCurrencyLanguages = [
   ...kIndianLanguages,
   ...kPhilippineLanguages,
+  ...kUsaLanguages,
 ];
 
 /// Faces of the voice selector pop-up widget.
@@ -143,6 +161,7 @@ class CurrencyLanguageController {
   int get announcementGenerationId => _announcementEpoch;
 
   static String countryForLanguage(String langCode) {
+    if (langCode == 'en-US') return 'US';
     if (langCode == 'ceb-PH' || langCode == 'fil-PH' || langCode == 'tl-PH')
       return 'PH';
     return 'IN';

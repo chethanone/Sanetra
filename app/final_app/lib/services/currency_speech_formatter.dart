@@ -3,6 +3,7 @@ import 'currency_model_service.dart';
 import 'currency_safety_evaluator.dart';
 import 'kannada_number_normalizer.dart';
 import 'tagalog_currency_speech_formatter.dart';
+import 'usd_currency_speech_formatter.dart';
 
 /// Formats [CurrencySafetyAssessment] objects into natural, unambiguous speech
 /// in English (`en-IN`), Kannada (`kn-IN`), and Hindi (`hi-IN`).
@@ -394,6 +395,8 @@ class CurrencySpeechFormatter {
       case 'fil-PH':
       case 'tl-PH':
         return TagalogCurrencySpeechFormatter.formatAssessmentTagalog(assessment);
+      case 'en-US':
+        return UsdCurrencySpeechFormatter.formatAssessmentUsd(assessment);
       case 'en-IN':
       default:
         return formatAssessmentEnglish(assessment);
@@ -412,6 +415,8 @@ class CurrencySpeechFormatter {
       case 'fil-PH':
       case 'tl-PH':
         return 'Walang nakitang pera ng Pilipinas. Pakisuyong ilapit nang kaunti.';
+      case 'en-US':
+        return 'No US currency detected. Please hold closer.';
       case 'en-IN':
       default:
         return 'No currency detected. Please hold closer.';

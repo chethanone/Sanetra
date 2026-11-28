@@ -122,10 +122,13 @@ class CurrencyPlatformChannel(
             try {
                 val countryCode = call.argument<String>("countryCode") ?: "IN"
                 val isPhilippines = countryCode == "PH"
+                val isUsa = countryCode == "US"
                 val isPhase10 = isPhase10CandidatePackage()
                 val isCandidateApp = isCandidatePackage() || isSanetraProductionPackage()
                 val defaultCoin = if (isPhilippines) {
                     "assets/models/currency/philippines/philippine_coin_yolov8n.onnx"
+                } else if (isUsa) {
+                    "assets/models/currency/usa/usa_coin_yolov8n.onnx"
                 } else if (isPhase10) {
                     "assets/models/currency/candidates/indian_coin_phase4n_candidate.onnx"
                 } else if (isCandidateApp) {
@@ -135,6 +138,8 @@ class CurrencyPlatformChannel(
                 }
                 val defaultBanknote = if (isPhilippines) {
                     "assets/models/currency/philippines/philippine_banknote_yolov8n.onnx"
+                } else if (isUsa) {
+                    "assets/models/currency/usa/usa_banknote_yolov8n.onnx"
                 } else if (isPhase10) {
                     "assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx"
                 } else if (isCandidateApp) {
@@ -146,9 +151,10 @@ class CurrencyPlatformChannel(
                 // The published Sanetra package and identity-validation flavors use the
                 // validated final detector/verifier pipeline. Experimental flavors remain isolated.
                 val forceProdBaseline = !isSanetraProductionPackage() && isCandidateApp && (call.argument<Boolean>("forceProductionBaseline") == true)
-                val enforceIdentityDefaults = !isPhilippines && usesFinalIdentityCurrencyPipeline() && !forceProdBaseline
+                val enforceIdentityDefaults = !isPhilippines && !isUsa && usesFinalIdentityCurrencyPipeline() && !forceProdBaseline
                 val coinModelArg = when {
                     isPhilippines -> call.argument<String>("coinModelAsset") ?: defaultCoin
+                    isUsa -> call.argument<String>("coinModelAsset") ?: defaultCoin
                     isPhase10 -> defaultCoin
                     enforceIdentityDefaults -> defaultCoin
                     isCandidateApp -> call.argument<String>("coinModelAsset") ?: defaultCoin
@@ -156,6 +162,7 @@ class CurrencyPlatformChannel(
                 }
                 val banknoteModelArg = when {
                     isPhilippines -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
+                    isUsa -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
                     isPhase10 -> defaultBanknote
                     enforceIdentityDefaults -> defaultBanknote
                     isCandidateApp -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
@@ -166,11 +173,13 @@ class CurrencyPlatformChannel(
 
                 val coinFallback = File(coinModelArg).name.ifEmpty {
                     if (isPhilippines) "philippine_coin_yolov8n.onnx"
+                    else if (isUsa) "usa_coin_yolov8n.onnx"
                     else if (isCandidateApp) "indian_coin_phase4n_candidate.onnx"
                     else "indian_coin_yolov8n.onnx"
                 }
                 val banknoteFallback = File(banknoteModelArg).name.ifEmpty {
                     if (isPhilippines) "philippine_banknote_yolov8n.onnx"
+                    else if (isUsa) "usa_banknote_yolov8n.onnx"
                     else if (isCandidateApp) "indian_banknote_phase4l_candidate.onnx"
                     else "indian_banknote_yolov8n.onnx"
                 }
@@ -178,7 +187,7 @@ class CurrencyPlatformChannel(
                 val coinFilePath = resolveModelPath(coinModelArg, coinFallback)
                 val banknoteFilePath = resolveModelPath(banknoteModelArg, banknoteFallback)
 
-                val useIdentityVerifiers = !isPhilippines && ((usesFinalIdentityCurrencyPipeline() || isPhase10) && !forceProdBaseline)
+                val useIdentityVerifiers = !isPhilippines && !isUsa && ((usesFinalIdentityCurrencyPipeline() || isPhase10) && !forceProdBaseline)
                 val isN5Only = context.packageName.endsWith(".identitycandidate_n5") ||
                     context.packageName.endsWith(".visionmission") ||
                     isSanetraProductionPackage() ||
