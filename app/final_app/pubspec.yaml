@@ -75,6 +75,7 @@ flutter:
     - assets/models/currency/identitycandidate/indian_coin_verifier.onnx
     - assets/models/currency/identitycandidate_n5/n5_note_verifier.onnx
     - assets/models/currency/identitycandidate_n5/indian_coin_verifier.onnx
+    - assets/models/currency/philippines/
     - assets/test_images/dev_samples/
     - assets/models/ocr/detection/detector.onnx
     - assets/models/ocr/recognition/recognizer.onnx

@@ -114,8 +114,10 @@ class _CameraScreenState extends State<CameraScreen>
         onStopSpeech: () => _speechService.stop(),
         onPreferenceChanged: (code) =>
             unawaited(_saveCurrencyLanguagePreference(code)),
-        onCountryPreferenceChanged: (countryCode) =>
-            unawaited(_saveCurrencyCountryPreference(countryCode)),
+        onCountryPreferenceChanged: (countryCode) {
+          unawaited(_saveCurrencyCountryPreference(countryCode));
+          unawaited(_currencyModelService.switchCountry(countryCode));
+        },
       );
 
   bool _isProcessingFrame = false;
@@ -149,9 +151,7 @@ class _CameraScreenState extends State<CameraScreen>
         );
         if (!_isMuted) {
           unawaited(
-            _speechService.speakCountry(
-              'Voice. Returning to voice selector.',
-            ),
+            _speechService.speakCountry('Voice. Returning to voice selector.'),
           );
         }
       }
@@ -1446,11 +1446,7 @@ class _CameraScreenState extends State<CameraScreen>
       '[CURRENCY-PAUSE] Language selector opened: currency inference paused (mode=${_isCurrencyMode ? "currency" : "ocr"})',
     );
     if (!_isMuted) {
-      unawaited(
-        _speechService.speakCountry(
-          'Voice selector',
-        ),
-      );
+      unawaited(_speechService.speakCountry('Voice selector'));
     }
   }
 
@@ -1494,7 +1490,9 @@ class _CameraScreenState extends State<CameraScreen>
       });
       final country = _languageController.currentCountry;
       if (!_isMuted) {
-        unawaited(_speechService.speakCountry('Country. ${country.spokenName}'));
+        unawaited(
+          _speechService.speakCountry('Country. ${country.spokenName}'),
+        );
       }
       debugPrint(
         '[POPUP-SWIPE] Swiped left: flipped to Country Selection (${country.name})',
@@ -2259,7 +2257,8 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Widget _buildLanguageSelectorPopup() {
-    final isLanguageFace = (_languageController.popupFace == PopupFace.language);
+    final isLanguageFace =
+        (_languageController.popupFace == PopupFace.language);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _resetLanguagePopupTimer(),
@@ -2275,8 +2274,9 @@ class _CameraScreenState extends State<CameraScreen>
         ),
         builder: (context, value, child) {
           final isFront = value < 0.5;
-          final double baseAngle =
-              isFront ? (value * math.pi) : ((value - 1.0) * math.pi);
+          final double baseAngle = isFront
+              ? (value * math.pi)
+              : ((value - 1.0) * math.pi);
           final double rotationAngle = _flipDirection * baseAngle;
 
           return Transform(
@@ -2449,7 +2449,9 @@ class _CameraScreenState extends State<CameraScreen>
                       setState(() {});
                       _resetLanguagePopupTimer();
                       if (!_isMuted) {
-                        unawaited(_speechService.speakCountry(country.spokenName));
+                        unawaited(
+                          _speechService.speakCountry(country.spokenName),
+                        );
                       }
                     },
                     child: _buildCountryOptionRow(

@@ -22,10 +22,37 @@ class CurrencyDetector(
     val isCandidateMode: Boolean = false,
     val isPhase10CandidateMode: Boolean = false,
     noteVerifierPath: String? = null,
-    coinVerifierPath: String? = null
+    coinVerifierPath: String? = null,
+    val countryCode: String = "IN"
 ) : AutoCloseable {
 
+    val activeBanknoteClasses: List<String> =
+        if (countryCode == "PH") PHILIPPINE_BANKNOTE_CLASSES else BANKNOTE_CLASSES
+
+    val activeCoinClasses: List<String> =
+        if (countryCode == "PH") PHILIPPINE_COIN_CLASSES else COIN_CLASSES
+
     companion object {
+        val PHILIPPINE_BANKNOTE_CLASSES = listOf(
+            "PHP_PAPER_20",
+            "PHP_PAPER_50",
+            "PHP_PAPER_100",
+            "PHP_PAPER_200",
+            "PHP_PAPER_500",
+            "PHP_PAPER_1000",
+            "PHP_POLYMER_50",
+            "PHP_POLYMER_100",
+            "PHP_POLYMER_500",
+            "PHP_POLYMER_1000"
+        )
+
+        val PHILIPPINE_COIN_CLASSES = listOf(
+            "PHP_COIN_1_PISO",
+            "PHP_COIN_5_PISO",
+            "PHP_COIN_10_PISO",
+            "PHP_COIN_20_PISO",
+            "PHP_COIN_025_SENTIMO"
+        )
         val UNIFIED_10_CLASSES = listOf(
             "INR_10",
             "INR_20",
@@ -315,8 +342,8 @@ class CurrencyDetector(
             val t2 = System.nanoTime()
             val detections = decodeAndNmsCoins(
                 rawOutput = rawOutput[0],
-                numClasses = COIN_CLASSES.size,
-                classNames = COIN_CLASSES,
+                numClasses = activeCoinClasses.size,
+                classNames = activeCoinClasses,
                 prep = prep,
                 confThreshold = confThreshold,
                 iouThreshold = iouThreshold
@@ -367,8 +394,8 @@ class CurrencyDetector(
             val t2 = System.nanoTime()
             val detections = decodeAndNms(
                 rawOutput = rawOutput[0],
-                numClasses = BANKNOTE_CLASSES.size,
-                classNames = BANKNOTE_CLASSES,
+                numClasses = activeBanknoteClasses.size,
+                classNames = activeBanknoteClasses,
                 prep = prep,
                 confThreshold = confThreshold,
                 iouThreshold = iouThreshold
@@ -477,11 +504,11 @@ class CurrencyDetector(
 
                 @Suppress("UNCHECKED_CAST")
                 val rawCoinOutput = coinResults[0].value as Array<Array<FloatArray>>
-                coinDetections = if (isCandidateMode) {
+                coinDetections = if (isCandidateMode && countryCode == "IN") {
                     decodeAndNmsCandidate(
                         rawOutput = rawCoinOutput[0],
-                        numClasses = COIN_CLASSES.size,
-                        classNames = COIN_CLASSES,
+                        numClasses = activeCoinClasses.size,
+                        classNames = activeCoinClasses,
                         prep = prep,
                         confThreshold = coinConfThreshold,
                         iouThreshold = 0.35f // Tighter inter-class NMS for coins
@@ -489,8 +516,8 @@ class CurrencyDetector(
                 } else {
                     decodeAndNmsCoins(
                         rawOutput = rawCoinOutput[0],
-                        numClasses = COIN_CLASSES.size,
-                        classNames = COIN_CLASSES,
+                        numClasses = activeCoinClasses.size,
+                        classNames = activeCoinClasses,
                         prep = prep,
                         confThreshold = coinConfThreshold,
                         iouThreshold = 0.35f // Tighter inter-class NMS for coins
@@ -502,11 +529,11 @@ class CurrencyDetector(
                 @Suppress("UNCHECKED_CAST")
                 val rawNoteOutput = noteResults[0].value as Array<Array<FloatArray>>
                 val tDecode = System.nanoTime()
-                rawNoteDetections = if (isCandidateMode) {
+                rawNoteDetections = if (isCandidateMode && countryCode == "IN") {
                     decodeAndNmsCandidate(
                         rawOutput = rawNoteOutput[0],
-                        numClasses = BANKNOTE_CLASSES.size,
-                        classNames = BANKNOTE_CLASSES,
+                        numClasses = activeBanknoteClasses.size,
+                        classNames = activeBanknoteClasses,
                         prep = prep,
                         confThreshold = banknoteConfThreshold,
                         iouThreshold = iouThreshold
@@ -514,8 +541,8 @@ class CurrencyDetector(
                 } else {
                     decodeAndNms(
                         rawOutput = rawNoteOutput[0],
-                        numClasses = BANKNOTE_CLASSES.size,
-                        classNames = BANKNOTE_CLASSES,
+                        numClasses = activeBanknoteClasses.size,
+                        classNames = activeBanknoteClasses,
                         prep = prep,
                         confThreshold = banknoteConfThreshold,
                         iouThreshold = iouThreshold
@@ -579,7 +606,7 @@ class CurrencyDetector(
         var unknownIdentityCount = 0
         val rejectedIdentityDetections = mutableListOf<Detection>()
 
-        val verifiedBanknotes = if (noteVerifier != null) {
+        val verifiedBanknotes = if (noteVerifier != null && countryCode == "IN") {
             val kept = mutableListOf<Detection>()
             for (note in collatedBanknotes) {
                 val res = noteVerifier.verifyCrop(prep.orientedBitmap, note.box)
@@ -623,7 +650,7 @@ class CurrencyDetector(
             filteredBanknotes
         }
 
-        val verifiedCoins = if (coinVerifier != null) {
+        val verifiedCoins = if (coinVerifier != null && countryCode == "IN") {
             val kept = mutableListOf<Detection>()
             for (coin in coinDetections) {
                 val res = coinVerifier.verifyCrop(prep.orientedBitmap, coin.box)

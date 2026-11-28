@@ -282,15 +282,40 @@ class CurrencyModelService {
       case 'INR_10_COIN':
       case 'COIN_10': return '₹10 Coin';
       case 'COIN_20': return '₹20 Coin';
+      // Philippine currency
+      case 'PHP_PAPER_20': return '₱20 Note';
+      case 'PHP_PAPER_50': return '₱50 Paper Note';
+      case 'PHP_POLYMER_50': return '₱50 Polymer Note';
+      case 'PHP_PAPER_100': return '₱100 Paper Note';
+      case 'PHP_POLYMER_100': return '₱100 Polymer Note';
+      case 'PHP_PAPER_200': return '₱200 Note';
+      case 'PHP_PAPER_500': return '₱500 Paper Note';
+      case 'PHP_POLYMER_500': return '₱500 Polymer Note';
+      case 'PHP_PAPER_1000': return '₱1000 Paper Note';
+      case 'PHP_POLYMER_1000': return '₱1000 Polymer Note';
+      case 'PHP_COIN_1_PISO': return '₱1 Coin';
+      case 'PHP_COIN_5_PISO': return '₱5 Coin';
+      case 'PHP_COIN_10_PISO': return '₱10 Coin';
+      case 'PHP_COIN_20_PISO': return '₱20 Coin';
+      case 'PHP_COIN_025_SENTIMO': return '25¢ Coin';
       default:
         if (className.contains('COIN')) {
-          return '₹$value Coin';
+          return className.startsWith('PHP_') ? '₱$value Coin' : '₹$value Coin';
         }
-        return '₹$value Note';
+        return className.startsWith('PHP_') ? '₱$value Note' : '₹$value Note';
     }
   }
 
   static String formatItemSpokenName(String className, int value) {
+    if (className.startsWith('PHP_')) {
+      if (className.startsWith('PHP_COIN_')) {
+        return '$value Peso Coin';
+      } else if (className.startsWith('PHP_POLYMER_')) {
+        return '$value Peso Polymer Note';
+      } else {
+        return '$value Peso Note';
+      }
+    }
     if (className.startsWith('COIN_') || className.contains('COIN')) {
       return '$value Rupee Coin';
     } else {
@@ -307,22 +332,34 @@ class CurrencyModelService {
   bool _isCandidateMode = isCandidateBuild;
   bool get isCandidateMode => _isCandidateMode;
 
+  String _activeCountryCode = 'IN';
+  String get activeCountryCode => _activeCountryCode;
+
   Future<void> loadModel({
     bool? useCandidate,
     bool forceProductionBaseline = false,
+    String? countryCode,
+    bool forceReload = false,
   }) async {
-    if (_isLoaded && !forceProductionBaseline && useCandidate == null) return;
+    final String targetCountry = countryCode ?? _activeCountryCode;
+    if (_isLoaded && !forceProductionBaseline && useCandidate == null && !forceReload && targetCountry == _activeCountryCode) return;
+    _activeCountryCode = targetCountry;
 
     try {
-      final bool candidate = forceProductionBaseline ? false : (useCandidate ?? isCandidateBuild);
-      final String coinAsset = candidate
-          ? candidateCoinAsset
-          : 'assets/models/currency/indian_coin_yolov8n.onnx';
-      final String banknoteAsset = candidate
-          ? 'assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx'
-          : 'assets/models/currency/indian_banknote_yolov8n.onnx';
+      final bool isPhilippines = targetCountry == 'PH';
+      final bool candidate = isPhilippines ? false : (forceProductionBaseline ? false : (useCandidate ?? isCandidateBuild));
+      final String coinAsset = isPhilippines
+          ? 'assets/models/currency/philippines/philippine_coin_yolov8n.onnx'
+          : (candidate
+              ? candidateCoinAsset
+              : 'assets/models/currency/indian_coin_yolov8n.onnx');
+      final String banknoteAsset = isPhilippines
+          ? 'assets/models/currency/philippines/philippine_banknote_yolov8n.onnx'
+          : (candidate
+              ? 'assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx'
+              : 'assets/models/currency/indian_banknote_yolov8n.onnx');
 
-      debugPrint('[CURRENCY-SERVICE] Initializing native ONNX currency models (CandidateReq=$candidate, ForceProd=$forceProductionBaseline)...');
+      debugPrint('[CURRENCY-SERVICE] Initializing native ONNX currency models (Country=$targetCountry, CandidateReq=$candidate, ForceProd=$forceProductionBaseline)...');
       debugPrint('  Coin asset: $coinAsset');
       debugPrint('  Banknote asset: $banknoteAsset');
 
@@ -330,18 +367,19 @@ class CurrencyModelService {
         'coinModelAsset': coinAsset,
         'banknoteModelAsset': banknoteAsset,
         'forceProductionBaseline': forceProductionBaseline,
+        'countryCode': targetCountry,
         'numThreads': 4,
       });
 
       final bool nativeCandidateMode = res?['isCandidateMode'] == true;
-      if (candidate && !forceProductionBaseline && !nativeCandidateMode) {
+      if (!isPhilippines && candidate && !forceProductionBaseline && !nativeCandidateMode) {
         throw StateError(
           'Sanetra refused to start currency recognition: Android did not activate the validated final currency pipeline. '
           'This prevents fallback to the legacy detector without identity verification.',
         );
       }
       _isCandidateMode = nativeCandidateMode;
-      debugPrint('[CURRENCY-SERVICE] Native models initialized successfully (activeCandidateMode=$_isCandidateMode): $res');
+      debugPrint('[CURRENCY-SERVICE] Native models initialized successfully (country=$_activeCountryCode, activeCandidateMode=$_isCandidateMode): $res');
       _isLoaded = true;
     } catch (e, stackTrace) {
       debugPrint('[CURRENCY-SERVICE] Model load error: $e');
@@ -349,6 +387,11 @@ class CurrencyModelService {
       _isLoaded = false;
       rethrow;
     }
+  }
+
+  Future<void> switchCountry(String countryCode) async {
+    if (_activeCountryCode == countryCode && _isLoaded) return;
+    await loadModel(countryCode: countryCode, forceReload: true);
   }
 
   /// High-resolution Snapshot Inference (MethodChannel 'detectSnapshot')

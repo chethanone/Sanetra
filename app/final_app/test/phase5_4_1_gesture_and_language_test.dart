@@ -160,25 +160,21 @@ void main() {
   });
 
   group('Phase 5.4.1 Language Navigation & Immediate Speech', () {
-    test('Visual language order remains English, Kannada, Hindi, Bisaya', () {
+    test('Visual language order remains English, Kannada, Hindi for India', () {
       expect(
-        kCurrencyLanguages.map((l) => l.code).toList(),
-        const ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH'],
+        kIndianLanguages.map((l) => l.code).toList(),
+        const ['en-IN', 'kn-IN', 'hi-IN'],
       );
       expect(
-        kCurrencyLanguages.map((l) => l.spokenConfirm).toList(),
-        const ['English', 'ಕನ್ನಡ', 'हिन्दी', 'Bisaya'],
+        kIndianLanguages.map((l) => l.spokenConfirm).toList(),
+        const ['English', 'ಕನ್ನಡ', 'हिन्दी'],
       );
     });
 
-    test('Volume Up moves to previous item and wraps English -> Bisaya', () {
+    test('Volume Up moves to previous item and wraps English -> Hindi in India', () {
       final controller = CurrencyLanguageController(initialLanguage: 'en-IN');
 
-      // English -> Bisaya (wraparound)
-      expect(controller.navigateUp().code, 'ceb-PH');
-      expect(controller.selectedCode, 'ceb-PH');
-
-      // Bisaya -> Hindi
+      // English -> Hindi (wraparound)
       expect(controller.navigateUp().code, 'hi-IN');
       expect(controller.selectedCode, 'hi-IN');
 
@@ -191,7 +187,7 @@ void main() {
       expect(controller.selectedCode, 'en-IN');
     });
 
-    test('Volume Down moves to next item and wraps Bisaya -> English', () {
+    test('Volume Down moves to next item and wraps Hindi -> English in India', () {
       final controller = CurrencyLanguageController(initialLanguage: 'en-IN');
 
       // English -> Kannada
@@ -202,11 +198,7 @@ void main() {
       expect(controller.navigateDown().code, 'hi-IN');
       expect(controller.selectedCode, 'hi-IN');
 
-      // Hindi -> Bisaya
-      expect(controller.navigateDown().code, 'ceb-PH');
-      expect(controller.selectedCode, 'ceb-PH');
-
-      // Bisaya -> English (wraparound)
+      // Hindi -> English (wraparound)
       expect(controller.navigateDown().code, 'en-IN');
       expect(controller.selectedCode, 'en-IN');
     });
@@ -264,21 +256,20 @@ void main() {
         },
       );
 
-      // Rapid presses: English -> Kannada -> Hindi -> Bisaya -> English
+      // Rapid presses: English -> Kannada -> Hindi -> English
       controller.navigateDown(); // kn-IN (outdated)
       controller.navigateDown(); // hi-IN (outdated)
-      controller.navigateDown(); // ceb-PH (outdated)
       controller.navigateDown(); // en-IN (latest)
 
       // Preference changed immediately on every step
-      expect(prefUpdates, ['kn-IN', 'hi-IN', 'ceb-PH', 'en-IN']);
+      expect(prefUpdates, ['kn-IN', 'hi-IN', 'en-IN']);
       expect(controller.selectedCode, 'en-IN');
 
       // Release the first stop() call; outdated epochs must bail out without speaking
       firstStopCompleter.complete();
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      expect(stopCalls, 4);
+      expect(stopCalls, 3);
       expect(maxConcurrentSpeak, 1);
       expect(spoken, [(text: 'English', language: 'en-IN')]);
     });

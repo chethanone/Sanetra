@@ -120,16 +120,22 @@ class CurrencyPlatformChannel(
     private fun handleInitModels(call: MethodCall, result: MethodChannel.Result) {
         backgroundExecutor.execute {
             try {
+                val countryCode = call.argument<String>("countryCode") ?: "IN"
+                val isPhilippines = countryCode == "PH"
                 val isPhase10 = isPhase10CandidatePackage()
                 val isCandidateApp = isCandidatePackage() || isSanetraProductionPackage()
-                val defaultCoin = if (isPhase10) {
+                val defaultCoin = if (isPhilippines) {
+                    "assets/models/currency/philippines/philippine_coin_yolov8n.onnx"
+                } else if (isPhase10) {
                     "assets/models/currency/candidates/indian_coin_phase4n_candidate.onnx"
                 } else if (isCandidateApp) {
                     "assets/models/currency/candidates/indian_coin_phase4n_candidate.onnx"
                 } else {
                     "assets/models/currency/indian_coin_yolov8n.onnx"
                 }
-                val defaultBanknote = if (isPhase10) {
+                val defaultBanknote = if (isPhilippines) {
+                    "assets/models/currency/philippines/philippine_banknote_yolov8n.onnx"
+                } else if (isPhase10) {
                     "assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx"
                 } else if (isCandidateApp) {
                     "assets/models/currency/candidates/indian_banknote_phase4l_candidate.onnx"
@@ -140,33 +146,39 @@ class CurrencyPlatformChannel(
                 // The published Sanetra package and identity-validation flavors use the
                 // validated final detector/verifier pipeline. Experimental flavors remain isolated.
                 val forceProdBaseline = !isSanetraProductionPackage() && isCandidateApp && (call.argument<Boolean>("forceProductionBaseline") == true)
-                val enforceIdentityDefaults = usesFinalIdentityCurrencyPipeline() && !forceProdBaseline
+                val enforceIdentityDefaults = !isPhilippines && usesFinalIdentityCurrencyPipeline() && !forceProdBaseline
                 val coinModelArg = when {
+                    isPhilippines -> call.argument<String>("coinModelAsset") ?: defaultCoin
                     isPhase10 -> defaultCoin
                     enforceIdentityDefaults -> defaultCoin
                     isCandidateApp -> call.argument<String>("coinModelAsset") ?: defaultCoin
                     else -> defaultCoin
                 }
                 val banknoteModelArg = when {
+                    isPhilippines -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
                     isPhase10 -> defaultBanknote
                     enforceIdentityDefaults -> defaultBanknote
                     isCandidateApp -> call.argument<String>("banknoteModelAsset") ?: defaultBanknote
                     else -> defaultBanknote
                 }
-                val enableCandidateMode = isCandidateApp && !forceProdBaseline
+                val enableCandidateMode = !isPhilippines && isCandidateApp && !forceProdBaseline
                 val numThreads = call.argument<Int>("numThreads") ?: 4
 
                 val coinFallback = File(coinModelArg).name.ifEmpty {
-                    if (isCandidateApp) "indian_coin_phase4n_candidate.onnx" else "indian_coin_yolov8n.onnx"
+                    if (isPhilippines) "philippine_coin_yolov8n.onnx"
+                    else if (isCandidateApp) "indian_coin_phase4n_candidate.onnx"
+                    else "indian_coin_yolov8n.onnx"
                 }
                 val banknoteFallback = File(banknoteModelArg).name.ifEmpty {
-                    if (isCandidateApp) "indian_banknote_phase4l_candidate.onnx" else "indian_banknote_yolov8n.onnx"
+                    if (isPhilippines) "philippine_banknote_yolov8n.onnx"
+                    else if (isCandidateApp) "indian_banknote_phase4l_candidate.onnx"
+                    else "indian_banknote_yolov8n.onnx"
                 }
 
                 val coinFilePath = resolveModelPath(coinModelArg, coinFallback)
                 val banknoteFilePath = resolveModelPath(banknoteModelArg, banknoteFallback)
 
-                val useIdentityVerifiers = (usesFinalIdentityCurrencyPipeline() || isPhase10) && !forceProdBaseline
+                val useIdentityVerifiers = !isPhilippines && ((usesFinalIdentityCurrencyPipeline() || isPhase10) && !forceProdBaseline)
                 val isN5Only = context.packageName.endsWith(".identitycandidate_n5") ||
                     context.packageName.endsWith(".visionmission") ||
                     isSanetraProductionPackage() ||
@@ -206,21 +218,33 @@ class CurrencyPlatformChannel(
                 } else null
 
                 if (isSanetraProductionPackage()) {
-                    val finalProfileValid =
-                        enableCandidateMode &&
-                        coinModelArg.endsWith("indian_coin_phase4n_candidate.onnx") &&
-                        banknoteModelArg.endsWith("indian_banknote_phase4l_candidate.onnx") &&
-                        noteVerifierPath?.endsWith("n5_note_verifier.onnx") == true &&
-                        coinVerifierPath?.endsWith("indian_coin_verifier.onnx") == true
-                    if (!finalProfileValid) {
-                        throw IllegalStateException(
-                            "Sanetra production currency profile mismatch. Refusing to start with baseline or incomplete models."
+                    if (isPhilippines) {
+                        val phProfileValid =
+                            coinModelArg.endsWith("philippine_coin_yolov8n.onnx") &&
+                            banknoteModelArg.endsWith("philippine_banknote_yolov8n.onnx")
+                        if (!phProfileValid) {
+                            throw IllegalStateException(
+                                "Sanetra Philippine currency profile mismatch. Models: coin=$coinModelArg, note=$banknoteModelArg"
+                            )
+                        }
+                        Log.i("SanetraCurrency", "Activated Philippine currency profile: Banknote + Coin models")
+                    } else {
+                        val finalProfileValid =
+                            enableCandidateMode &&
+                            coinModelArg.endsWith("indian_coin_phase4n_candidate.onnx") &&
+                            banknoteModelArg.endsWith("indian_banknote_phase4l_candidate.onnx") &&
+                            noteVerifierPath?.endsWith("n5_note_verifier.onnx") == true &&
+                            coinVerifierPath?.endsWith("indian_coin_verifier.onnx") == true
+                        if (!finalProfileValid) {
+                            throw IllegalStateException(
+                                "Sanetra production currency profile mismatch. Refusing to start with baseline or incomplete models."
+                            )
+                        }
+                        Log.i(
+                            "SanetraCurrency",
+                            "Activated validated final profile: Phase4L banknote + Phase4N coin + N5 note verifier + Phase4O10 coin verifier"
                         )
                     }
-                    Log.i(
-                        "SanetraCurrency",
-                        "Activated validated final profile: Phase4L banknote + Phase4N coin + N5 note verifier + Phase4O10 coin verifier"
-                    )
                 }
 
                 synchronized(this) {
@@ -233,7 +257,8 @@ class CurrencyPlatformChannel(
                         isCandidateMode = enableCandidateMode,
                         isPhase10CandidateMode = false,
                         noteVerifierPath = noteVerifierPath,
-                        coinVerifierPath = coinVerifierPath
+                        coinVerifierPath = coinVerifierPath,
+                        countryCode = countryCode
                     )
                     val totalInitTimeMs = (System.currentTimeMillis() - t0).toDouble()
 
@@ -828,6 +853,12 @@ class CurrencyPlatformChannel(
         "INR_2_COIN" -> 7
         "INR_5_COIN" -> 8
         "INR_10_COIN" -> 9
+        // Philippine Coins
+        "PHP_COIN_1_PISO" -> 100
+        "PHP_COIN_5_PISO" -> 101
+        "PHP_COIN_10_PISO" -> 102
+        "PHP_COIN_20_PISO" -> 103
+        "PHP_COIN_025_SENTIMO" -> 104
         "INVALID" -> -1
         "UNRECOGNISED" -> -2
         else -> 6
@@ -840,6 +871,17 @@ class CurrencyPlatformChannel(
         "INR_100" -> 3
         "INR_200" -> 4
         "INR_500" -> 5
+        // Philippine Banknotes (Paper & Polymer)
+        "PHP_PAPER_20" -> 200
+        "PHP_PAPER_50" -> 201
+        "PHP_PAPER_100" -> 202
+        "PHP_PAPER_200" -> 203
+        "PHP_PAPER_500" -> 204
+        "PHP_PAPER_1000" -> 205
+        "PHP_POLYMER_50" -> 206
+        "PHP_POLYMER_100" -> 207
+        "PHP_POLYMER_500" -> 208
+        "PHP_POLYMER_1000" -> 209
         "INVALID" -> -1
         "UNRECOGNISED" -> -2
         else -> 0
@@ -850,6 +892,12 @@ class CurrencyPlatformChannel(
         "INR_2_COIN" -> 2
         "INR_5_COIN" -> 5
         "INR_10_COIN" -> 10
+        // Philippine Coins
+        "PHP_COIN_1_PISO" -> 1
+        "PHP_COIN_5_PISO" -> 5
+        "PHP_COIN_10_PISO" -> 10
+        "PHP_COIN_20_PISO" -> 20
+        "PHP_COIN_025_SENTIMO" -> 0
         else -> 0
     }
 
@@ -860,6 +908,13 @@ class CurrencyPlatformChannel(
         "INR_100" -> 100
         "INR_200" -> 200
         "INR_500" -> 500
+        // Philippine Banknotes
+        "PHP_PAPER_20" -> 20
+        "PHP_PAPER_50", "PHP_POLYMER_50" -> 50
+        "PHP_PAPER_100", "PHP_POLYMER_100" -> 100
+        "PHP_PAPER_200" -> 200
+        "PHP_PAPER_500", "PHP_POLYMER_500" -> 500
+        "PHP_PAPER_1000", "PHP_POLYMER_1000" -> 1000
         else -> 0
     }
 }

@@ -858,7 +858,8 @@ class SpeechService {
     }
 
     await _enqueue(() async {
-      if (myEpoch != _speechEpoch || (_isSelectorOpen && !allowDuringSelector)) return;
+      if (myEpoch != _speechEpoch || (_isSelectorOpen && !allowDuringSelector))
+        return;
       if (!interrupt && _isSpeaking) return;
 
       try {

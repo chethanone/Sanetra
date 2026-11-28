@@ -128,22 +128,18 @@ void main() {
       speech.setSelectorOpen(true);
     });
 
-    test('1. Sequential navigation across all 4 languages forward and reverse (120 cycles)', () async {
-      // 120 cycles * 8 steps = 960 requests
+    test('1. Sequential navigation across all 3 Indian languages forward and reverse (120 cycles)', () async {
+      // 120 cycles * 6 steps = 720 requests
       for (int i = 0; i < 120; i++) {
-        // Forward: en -> kn -> hi -> ceb
+        // Forward: en -> kn -> hi -> en
         final kn = ctrl.navigateDown();
         expect(kn.code, 'kn-IN');
         final hi = ctrl.navigateDown();
         expect(hi.code, 'hi-IN');
-        final ceb = ctrl.navigateDown();
-        expect(ceb.code, 'ceb-PH');
         final en = ctrl.navigateDown();
         expect(en.code, 'en-IN');
 
-        // Reverse: en -> ceb -> hi -> kn -> en
-        final cebRev = ctrl.navigateUp();
-        expect(cebRev.code, 'ceb-PH');
+        // Reverse: en -> hi -> kn -> en
         final hiRev = ctrl.navigateUp();
         expect(hiRev.code, 'hi-IN');
         final knRev = ctrl.navigateUp();
@@ -196,11 +192,11 @@ void main() {
       final countWhileMuted = nativeClipsDispatched.length;
 
       // Navigate unmuted
-      final ceb = ctrl.navigateDown(isMuted: false);
-      expect(ceb.code, 'ceb-PH');
+      final en = ctrl.navigateDown(isMuted: false);
+      expect(en.code, 'en-IN');
       await Future<void>.delayed(const Duration(milliseconds: 25));
       expect(nativeClipsDispatched.length, countWhileMuted + 1);
-      expect(nativeClipsDispatched.last, 'Bisaya');
+      expect(nativeClipsDispatched.last, 'English');
     });
 
     test('4. Popup open/close cycle invalidates ongoing speech', () async {
