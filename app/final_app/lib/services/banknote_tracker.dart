@@ -143,15 +143,14 @@ class TrackedBanknote {
 
     if (bestClass != classId && maxCount >= 3) {
       classId = bestClass;
-      if (det.denomination.startsWith('PHP_') ||
-          det.denomination.startsWith('USD_')) {
-        denomination = det.denomination;
-        value = det.value;
-      } else if (bestClass >= 0 &&
-          bestClass < CurrencyModelService.classNames.length) {
-        denomination = CurrencyModelService.classNames[bestClass];
-        value = CurrencyModelService.denominationValues[bestClass];
-      }
+      denomination = CurrencyModelService.getDenominationFromClassId(
+        bestClass,
+        fallback: det.denomination,
+      );
+      value = CurrencyModelService.getValueFromClassId(
+        bestClass,
+        fallback: det.value,
+      );
     }
   }
 
@@ -239,15 +238,14 @@ class TrackedBanknote {
                   det.classId == bestClass &&
                   _consecutiveAltCount >= 2))) {
         classId = bestClass;
-        if (det.denomination.startsWith('PHP_') ||
-            det.denomination.startsWith('USD_')) {
-          denomination = det.denomination;
-          value = det.value;
-        } else if (bestClass >= 0 &&
-            bestClass < CurrencyModelService.classNames.length) {
-          denomination = CurrencyModelService.classNames[bestClass];
-          value = CurrencyModelService.denominationValues[bestClass];
-        }
+        denomination = CurrencyModelService.getDenominationFromClassId(
+          bestClass,
+          fallback: det.denomination,
+        );
+        value = CurrencyModelService.getValueFromClassId(
+          bestClass,
+          fallback: det.value,
+        );
         _consecutiveAltCount = 0;
         _consecutiveAltClass = -1;
       }

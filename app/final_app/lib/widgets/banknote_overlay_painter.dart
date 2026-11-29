@@ -20,6 +20,19 @@ class BanknoteOverlayPainter extends CustomPainter {
         denomination.contains('SENTIMO') ||
         (denomination.startsWith('INR_') && value < 10);
     if (isCoin) {
+      if (denomination.startsWith('USD_COIN_')) {
+        switch (value) {
+          case 1:
+            return const Color(0xFFB87333); // Copper penny
+          case 5:
+          case 10:
+          case 25:
+          case 50:
+            return const Color(0xFFE0E0E0); // Silver (Nickel, Dime, Quarter, Half Dollar)
+          case 100:
+            return const Color(0xFFFFD700); // Gold (Sacagawea / Presidential Dollar)
+        }
+      }
       switch (value) {
         case 1:
           return const Color(0xFFD7CCC8); // Copper / bronze

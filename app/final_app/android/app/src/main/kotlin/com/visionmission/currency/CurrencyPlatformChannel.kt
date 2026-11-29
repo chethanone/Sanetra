@@ -932,13 +932,13 @@ class CurrencyPlatformChannel(
         "PHP_COIN_10_PISO" -> 10
         "PHP_COIN_20_PISO" -> 20
         "PHP_COIN_025_SENTIMO" -> 0
-        // USA Coins (integer dollar value; dollar coin is 1, cents are 0 for integer totals)
-        "USD_COIN_1_CENT" -> 0
-        "USD_COIN_5_CENT" -> 0
-        "USD_COIN_10_CENT" -> 0
-        "USD_COIN_25_CENT" -> 0
-        "USD_COIN_50_CENT" -> 0
-        "USD_COIN_1_DOLLAR" -> 1
+        // USA Coins (cent value; dollar coin is 100, cents are 1, 5, 10, 25, 50)
+        "USD_COIN_1_CENT" -> 1
+        "USD_COIN_5_CENT" -> 5
+        "USD_COIN_10_CENT" -> 10
+        "USD_COIN_25_CENT" -> 25
+        "USD_COIN_50_CENT" -> 50
+        "USD_COIN_1_DOLLAR" -> 100
         else -> 0
     }
 

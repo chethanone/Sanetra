@@ -84,12 +84,12 @@ void main() {
 
     test('4. Bounding box floating badge labels coins accurately', () {
       const coins = [
-        ('USD_COIN_1_CENT', 0, '1¢ Coin'),
-        ('USD_COIN_5_CENT', 0, '5¢ Coin'),
-        ('USD_COIN_10_CENT', 0, '10¢ Coin'),
-        ('USD_COIN_25_CENT', 0, '25¢ Coin'),
-        ('USD_COIN_50_CENT', 0, '50¢ Coin'),
-        ('USD_COIN_1_DOLLAR', 1, r'$1 Coin'),
+        ('USD_COIN_1_CENT', 1, '1¢ Coin'),
+        ('USD_COIN_5_CENT', 5, '5¢ Coin'),
+        ('USD_COIN_10_CENT', 10, '10¢ Coin'),
+        ('USD_COIN_25_CENT', 25, '25¢ Coin'),
+        ('USD_COIN_50_CENT', 50, '50¢ Coin'),
+        ('USD_COIN_1_DOLLAR', 100, r'$1 Coin'),
         ('PHP_COIN_1_PISO', 1, '₱1 Coin'),
         ('INR_1_COIN', 1, '₹1 Coin'),
         ('INR_2_COIN', 2, '₹2 Coin'),

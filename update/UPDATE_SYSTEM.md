@@ -7,7 +7,7 @@ Sanetra runs **100% offline** for all currency recognition, OCR, flashlight, and
 
 The production source declares Sanetra **v5.0.0** with Android `versionCode: 17` and package ID `com.sanetra.assistivevision`. The corresponding production flavor is configured in the Android Gradle build.
 
-The public update manifest at `update/latest.json` is the authoritative version source for installed clients. The manifest contains the exact release asset filename (`Sanetra-v5.0.0-arm64.apk`) and the SHA-256 digest computed from those exact APK bytes (`5DE4EBC32D7581788B8828032B9123D5955722A7F7CCA3F4294350DED7491B66`). A local build filename, a reported file size, or a release tag is not a substitute for verifying the uploaded asset.
+The public update manifest at `update/latest.json` is the authoritative version source for installed clients. The manifest contains the exact release asset filename (`Sanetra-v5.0.0-arm64.apk`) and the SHA-256 digest computed from those exact APK bytes (`2AAE8C73CDA682523B7C56EB126275D6EBCAC34A1FAA1CB968D45B9F52F8188E`). A local build filename, a reported file size, or a release tag is not a substitute for verifying the uploaded asset.
 
 Release publication checklist:
 1. Confirm the v5.0.0 GitHub Release contains the production arm64 APK asset.

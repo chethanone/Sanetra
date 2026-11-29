@@ -362,6 +362,102 @@ class CurrencyModelService {
     }
   }
 
+  static String getDenominationFromClassId(int classId, {String fallback = ''}) {
+    switch (classId) {
+      case 0: return 'INR_10';
+      case 1: return 'INR_20';
+      case 2: return 'INR_50';
+      case 3: return 'INR_100';
+      case 4: return 'INR_200';
+      case 5: return 'INR_500';
+      case 6: return 'INR_1_COIN';
+      case 7: return 'INR_2_COIN';
+      case 8: return 'INR_5_COIN';
+      case 9: return 'INR_10_COIN';
+      // Philippine coins
+      case 100: return 'PHP_COIN_1_PISO';
+      case 101: return 'PHP_COIN_5_PISO';
+      case 102: return 'PHP_COIN_10_PISO';
+      case 103: return 'PHP_COIN_20_PISO';
+      case 104: return 'PHP_COIN_025_SENTIMO';
+      // Philippine banknotes
+      case 200: return 'PHP_PAPER_20';
+      case 201: return 'PHP_PAPER_50';
+      case 202: return 'PHP_PAPER_100';
+      case 203: return 'PHP_PAPER_200';
+      case 204: return 'PHP_PAPER_500';
+      case 205: return 'PHP_PAPER_1000';
+      case 206: return 'PHP_POLYMER_50';
+      case 207: return 'PHP_POLYMER_100';
+      case 208: return 'PHP_POLYMER_500';
+      case 209: return 'PHP_POLYMER_1000';
+      // USA coins
+      case 300: return 'USD_COIN_1_CENT';
+      case 301: return 'USD_COIN_5_CENT';
+      case 302: return 'USD_COIN_10_CENT';
+      case 303: return 'USD_COIN_25_CENT';
+      case 304: return 'USD_COIN_50_CENT';
+      case 305: return 'USD_COIN_1_DOLLAR';
+      // USA banknotes
+      case 400: return 'USD_1';
+      case 401: return 'USD_2';
+      case 402: return 'USD_5';
+      case 403: return 'USD_10';
+      case 404: return 'USD_20';
+      case 405: return 'USD_50';
+      case 406: return 'USD_100';
+      default: return fallback;
+    }
+  }
+
+  static int getValueFromClassId(int classId, {int fallback = 0}) {
+    switch (classId) {
+      case 0: return 10;
+      case 1: return 20;
+      case 2: return 50;
+      case 3: return 100;
+      case 4: return 200;
+      case 5: return 500;
+      case 6: return 1;
+      case 7: return 2;
+      case 8: return 5;
+      case 9: return 10;
+      // Philippine coins
+      case 100: return 1;
+      case 101: return 5;
+      case 102: return 10;
+      case 103: return 20;
+      case 104: return 25;
+      // Philippine banknotes
+      case 200: return 20;
+      case 201: return 50;
+      case 202: return 100;
+      case 203: return 200;
+      case 204: return 500;
+      case 205: return 1000;
+      case 206: return 50;
+      case 207: return 100;
+      case 208: return 500;
+      case 209: return 1000;
+      // USA coins (cents)
+      case 300: return 1;
+      case 301: return 5;
+      case 302: return 10;
+      case 303: return 25;
+      case 304: return 50;
+      case 305: return 100;
+      // USA banknotes (dollars)
+      case 400: return 1;
+      case 401: return 2;
+      case 402: return 5;
+      case 403: return 10;
+      case 404: return 20;
+      case 405: return 50;
+      case 406: return 100;
+      default: return fallback;
+    }
+  }
+
   static const bool isCandidateBuild =
       bool.fromEnvironment('CANDIDATE_BUILD', defaultValue: false);
   static const String candidateCoinAsset = String.fromEnvironment(

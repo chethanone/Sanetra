@@ -255,8 +255,8 @@ class CurrencySafetyEvaluator {
           d.classMargin >= 0.15);
       final bool isSuppressedUsdCoinConflict =
           (d.denomination.startsWith('USD_COIN_') &&
-          d.confidence >= 0.50 &&
-          d.classMargin >= 0.15);
+          d.confidence >= 0.35 &&
+          d.classMargin >= 0.08);
       final bool isSuppressedUsdNoteConflict =
           (d.denomination.startsWith('USD_') &&
           !d.isCoin &&
@@ -316,12 +316,16 @@ class CurrencySafetyEvaluator {
       final double minConf;
       final double minMargin;
       if (d.isCoin) {
-        minConf =
-            (d.denomination.startsWith('PHP_COIN_') ||
-                d.denomination.startsWith('USD_COIN_'))
-            ? 0.50
-            : CurrencyModelService.candidateCoinConfirmConfThreshold;
-        minMargin = CurrencyModelService.candidateCoinMinClassMargin;
+        if (d.denomination.startsWith('USD_COIN_')) {
+          minConf = 0.35;
+          minMargin = 0.08;
+        } else if (d.denomination.startsWith('PHP_COIN_')) {
+          minConf = 0.50;
+          minMargin = 0.15;
+        } else {
+          minConf = CurrencyModelService.candidateCoinConfirmConfThreshold;
+          minMargin = CurrencyModelService.candidateCoinMinClassMargin;
+        }
       } else {
         if (d.denomination.startsWith('USD_')) {
           minConf = 0.45;

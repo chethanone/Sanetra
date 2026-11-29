@@ -10,7 +10,7 @@ import 'package:vision_assistant/services/app_update_service.dart';
 void main() {
   group('Sanetra v5.0.0 Production Updater Verification', () {
     const String expectedSha256 =
-        '5DE4EBC32D7581788B8828032B9123D5955722A7F7CCA3F4294350DED7491B66';
+        '2AAE8C73CDA682523B7C56EB126275D6EBCAC34A1FAA1CB968D45B9F52F8188E';
     const String expectedSignerFingerprint =
         'b3986507f0092f9296342fca8fe12c7c6f2e63d4e9516399690be422149a1389';
     const String productionManifestJson = '''

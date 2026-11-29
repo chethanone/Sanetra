@@ -575,7 +575,7 @@ class CurrencyDetector(
 
                 @Suppress("UNCHECKED_CAST")
                 val rawCoinOutput = coinResults[0].value as Array<Array<FloatArray>>
-                coinDetections = if (isCandidateMode) {
+                coinDetections = if (isCandidateMode || countryCode == "PH" || countryCode == "US") {
                     decodeAndNmsCandidate(
                         rawOutput = rawCoinOutput[0],
                         numClasses = activeCoinClasses.size,
@@ -772,7 +772,7 @@ class CurrencyDetector(
         } else {
             verifiedBanknotes
         }
-        val baseScreenedCoins = if (isCandidateMode) {
+        val baseScreenedCoins = if (isCandidateMode || countryCode == "PH" || countryCode == "US") {
             screenCoinSafety(verifiedCoins, screenedBanknotes, frameArea, prep.orientedBitmap)
         } else {
             verifiedCoins
@@ -1661,9 +1661,79 @@ class CurrencyDetector(
         return (meanR + meanG - 2.0f * meanB) / tot
     }
 
+    data class CoinColorProfile(
+        val redExcess: Float,
+        val yellowWarmth: Float,
+        val isCopper: Boolean,
+        val isGolden: Boolean,
+        val isSilver: Boolean
+    )
+
+    fun analyzeCoinColorProfile(bitmap: Bitmap, box: FloatArray): CoinColorProfile {
+        if (bitmap.isRecycled) return CoinColorProfile(0f, 0f, isCopper = false, isGolden = false, isSilver = true)
+        val imgW = bitmap.width
+        val imgH = bitmap.height
+        val x1 = max(0, min(imgW - 1, box[0].toInt()))
+        val y1 = max(0, min(imgH - 1, box[1].toInt()))
+        val x2 = max(0, min(imgW, box[2].toInt()))
+        val y2 = max(0, min(imgH, box[3].toInt()))
+        val bw = x2 - x1
+        val bh = y2 - y1
+        if (bw < 8 || bh < 8) return CoinColorProfile(0f, 0f, isCopper = false, isGolden = false, isSilver = true)
+
+        val cx = (x1 + x2) / 2
+        val cy = (y1 + y2) / 2
+        val rx = max(2, (bw * 0.25f).toInt())
+        val ry = max(2, (bh * 0.25f).toInt())
+
+        val startX = max(0, cx - rx)
+        val endX = min(imgW, cx + rx)
+        val startY = max(0, cy - ry)
+        val endY = min(imgH, cy + ry)
+        val sampleW = endX - startX
+        val sampleH = endY - startY
+        if (sampleW <= 0 || sampleH <= 0) return CoinColorProfile(0f, 0f, isCopper = false, isGolden = false, isSilver = true)
+
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var count = 0L
+
+        val step = max(1, min(sampleW, sampleH) / 16)
+        val pixels = IntArray(sampleW)
+        for (y in startY until endY step step) {
+            bitmap.getPixels(pixels, 0, sampleW, startX, y, sampleW, 1)
+            for (x in 0 until sampleW step step) {
+                val p = pixels[x]
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                if (r in 15..245 && g in 15..245 && b in 15..245) {
+                    sumR += r
+                    sumG += g
+                    sumB += b
+                    count++
+                }
+            }
+        }
+
+        if (count == 0L) return CoinColorProfile(0f, 0f, isCopper = false, isGolden = false, isSilver = true)
+        val meanR = sumR.toFloat() / count
+        val meanG = sumG.toFloat() / count
+        val meanB = sumB.toFloat() / count
+        val tot = meanR + meanG + meanB + 1e-4f
+        val redExcess = (meanR - meanG) / tot
+        val yellowWarmth = (meanR + meanG - 2.0f * meanB) / tot
+        val isCopper = redExcess >= 0.055f && (meanR - meanB) / tot >= 0.09f
+        val isGolden = yellowWarmth >= 0.13f && !isCopper
+        val isSilver = !isCopper && !isGolden
+        return CoinColorProfile(redExcess, yellowWarmth, isCopper, isGolden, isSilver)
+    }
+
     /**
      * Phase 4N Candidate-Only Coin Safety Screening:
-     * Enforces optical chromaticity disambiguation (Nickel-Brass Golden ₹5 vs Stainless Steel Silver ₹2/₹1),
+     * Enforces optical chromaticity disambiguation (Nickel-Brass Golden ₹5 vs Stainless Steel Silver ₹2/₹1,
+     * Copper Penny vs Silver Cupronickel Dimes/Nickels/Quarters vs Golden Sacagawea/Presidential Dollars),
      * multi-coin relative geometric area calibration, coin class-margin checks, coin-to-coin overlap conflicts,
      * suppressed class conflicts, geometry/scale sanity checks, and cross-model banknote containment analysis.
      */
@@ -1676,14 +1746,11 @@ class CurrencyDetector(
         if (coins.isEmpty()) return coins
 
         // 1. Physically-grounded optical chromaticity disambiguation:
-        // Circulating Indian 5 Rupee coins are Nickel-Brass (golden, yellowWarmth >= 0.10f).
-        // Circulating Indian 2 Rupee and 1 Rupee coins are Ferritic Stainless Steel (silver/grey, yellowWarmth < 0.095f).
         val opticallyCalibrated = if (countryCode == "IN") {
             coins.map { c ->
                 val warmth = analyzeCoinChromaticity(orientedBitmap, c.box)
                 if (c.className == "INR_5_COIN" && warmth < 0.095f) {
                     // Silver stainless steel coin misclassified as INR_5_COIN by neural net bias.
-                    // A silver coin is INR_2_COIN (or INR_1_COIN if small).
                     c.copy(
                         classId = 1,
                         className = "INR_2_COIN",
@@ -1704,18 +1771,94 @@ class CurrencyDetector(
                     c
                 }
             }
+        } else if (countryCode == "US") {
+            coins.map { c ->
+                val profile = analyzeCoinColorProfile(orientedBitmap, c.box)
+                if (profile.isCopper && c.className != "USD_COIN_1_CENT") {
+                    // Copper coin misclassified as a silver coin -> calibrate to 1 Cent Penny
+                    c.copy(
+                        classId = 0,
+                        className = "USD_COIN_1_CENT",
+                        top2ClassId = c.classId,
+                        top2ClassName = c.className,
+                        classMargin = max(c.classMargin, 0.25f)
+                    )
+                } else if (profile.isSilver && c.className == "USD_COIN_1_CENT") {
+                    // Neutral silver coin misclassified as Penny (which is copper) -> calibrate away from Penny
+                    val altClass = if (c.top2ClassName in listOf("USD_COIN_10_CENT", "USD_COIN_5_CENT", "USD_COIN_25_CENT")) {
+                        c.top2ClassName
+                    } else {
+                        "USD_COIN_10_CENT"
+                    }
+                    val altId = when (altClass) {
+                        "USD_COIN_5_CENT" -> 1
+                        "USD_COIN_10_CENT" -> 2
+                        "USD_COIN_25_CENT" -> 3
+                        else -> 2
+                    }
+                    c.copy(
+                        classId = altId,
+                        className = altClass,
+                        top2ClassId = 0,
+                        top2ClassName = "USD_COIN_1_CENT",
+                        classMargin = max(c.classMargin, 0.20f)
+                    )
+                } else if (profile.isGolden && c.className != "USD_COIN_1_DOLLAR") {
+                    // Golden brass coin -> Dollar coin
+                    c.copy(
+                        classId = 5,
+                        className = "USD_COIN_1_DOLLAR",
+                        top2ClassId = c.classId,
+                        top2ClassName = c.className,
+                        classMargin = max(c.classMargin, 0.25f)
+                    )
+                } else if (profile.isSilver && c.className == "USD_COIN_1_DOLLAR") {
+                    // Silver coin misclassified as Dollar coin -> calibrate to Quarter
+                    c.copy(
+                        classId = 3,
+                        className = "USD_COIN_25_CENT",
+                        top2ClassId = 5,
+                        top2ClassName = "USD_COIN_1_DOLLAR",
+                        classMargin = max(c.classMargin, 0.20f)
+                    )
+                } else {
+                    c
+                }
+            }
         } else {
             coins
         }
 
         // 2. Multi-Coin Relative Geometric Area Calibration:
-        // Physical 2 Rupee coin (dia 25.0mm) is ~30% larger in area than a 1 Rupee coin (dia 21.93mm).
-        // Rules for robust multi-coin sets:
-        // - High-confidence neural detections (confidence >= 0.52f && margin >= 0.18f) are preserved.
-        // - Homogeneous predictions (all 1 or all 2) are NEVER split based solely on perspective size variations.
-        // - Relative area arbitration applies ONLY to ambiguous coins (margin < 0.18f or confidence < 0.48f)
-        //   when BOTH classes are present and there is a clear bimodal size distribution.
-        val calibratedCoins = if (countryCode == "IN" && opticallyCalibrated.size > 1) {
+        val calibratedCoins = if (countryCode == "US" && opticallyCalibrated.size > 1) {
+            val silverCoins = opticallyCalibrated.filter { it.className in listOf("USD_COIN_10_CENT", "USD_COIN_5_CENT", "USD_COIN_25_CENT", "USD_COIN_50_CENT") }
+            if (silverCoins.size > 1) {
+                val sortedByArea = silverCoins.sortedBy { (it.box[2] - it.box[0]) * (it.box[3] - it.box[1]) }
+                val smallest = sortedByArea.first()
+                val largest = sortedByArea.last()
+                val smArea = (smallest.box[2] - smallest.box[0]) * (smallest.box[3] - smallest.box[1])
+                val lgArea = (largest.box[2] - largest.box[0]) * (largest.box[3] - largest.box[1])
+                val ratio = if (smArea > 0f) lgArea / smArea else 1.0f
+
+                // Dime (17.91mm, area ~252) vs Quarter (24.26mm, area ~462): ratio is ~1.83x
+                // Nickel (21.21mm, area ~353) vs Quarter: ratio is ~1.31x
+                if (ratio >= 1.35f && smallest.className == "USD_COIN_25_CENT" && largest.className in listOf("USD_COIN_10_CENT", "USD_COIN_5_CENT")) {
+                    opticallyCalibrated.map { c ->
+                        if (c == smallest) {
+                            c.copy(classId = 2, className = "USD_COIN_10_CENT", classMargin = max(c.classMargin, 0.22f))
+                        } else if (c == largest) {
+                            c.copy(classId = 3, className = "USD_COIN_25_CENT", classMargin = max(c.classMargin, 0.22f))
+                        } else {
+                            c
+                        }
+                    }
+                } else {
+                    opticallyCalibrated
+                }
+            } else {
+                opticallyCalibrated
+            }
+        } else if (countryCode == "IN" && opticallyCalibrated.size > 1) {
             val silverCoins = opticallyCalibrated.filter { it.className in listOf("INR_1_COIN", "INR_2_COIN") }
             val hasBothClasses = silverCoins.any { it.className == "INR_1_COIN" } && silverCoins.any { it.className == "INR_2_COIN" }
 
@@ -1839,7 +1982,7 @@ class CurrencyDetector(
             val isSuppressedPhpCoinConflict = d.className.startsWith("PHP_COIN_") &&
                 (d.confidence >= 0.48f && d.classMargin >= 0.15f)
             val isSuppressedUsdCoinConflict = d.className.startsWith("USD_COIN_") &&
-                (d.confidence >= 0.48f && d.classMargin >= 0.15f)
+                (d.confidence >= 0.35f && d.classMargin >= 0.08f)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_COIN_CONFLICT_CONF &&
                 !isSuppressed25Conflict &&
                 !isSuppressed12Conflict &&
@@ -1859,8 +2002,10 @@ class CurrencyDetector(
             val hasCrossModelBanknoteConflict =
                 maxBanknoteIoMin >= CANDIDATE_COIN_CROSS_MODEL_IOMIN &&
                     (enclosedByOversizedNote || !qualifiesAsGenuineCoinOnNote)
-            val isLowConf = d.confidence < CANDIDATE_COIN_CONFIRM_CONF
-            val isLowMargin = d.classMargin < CANDIDATE_COIN_MIN_CLASS_MARGIN
+            val minCoinConf = if (d.className.startsWith("USD_COIN_")) 0.35f else CANDIDATE_COIN_CONFIRM_CONF
+            val minCoinMargin = if (d.className.startsWith("USD_COIN_")) 0.08f else CANDIDATE_COIN_MIN_CLASS_MARGIN
+            val isLowConf = d.confidence < minCoinConf
+            val isLowMargin = d.classMargin < minCoinMargin
             val hasExtremeAspect =
                 aspectRatio < CANDIDATE_COIN_MIN_ASPECT_RATIO || aspectRatio > CANDIDATE_COIN_MAX_ASPECT_RATIO
             val hasSmallArea = frameArea > 0f && boxAreaFrac < CANDIDATE_COIN_MIN_AREA_FRAC
