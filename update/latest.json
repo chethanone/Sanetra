@@ -7,7 +7,7 @@
   "architecture": "arm64-v8a",
   "releaseType": "stable",
   "apkAsset": "Sanetra-v5.0.0-arm64.apk",
-  "sha256": "057D44B4FE09C16D8188FD860DBE0A7404BC15BB45743F7484F40753AAE40327",
+  "sha256": "5DE4EBC32D7581788B8828032B9123D5955722A7F7CCA3F4294350DED7491B66",
   "releaseNotes": "Multi-country currency recognition (India, Philippines, USA), authentic Tagalog & Bisaya speech, 3D flip Country selector with auto-language selection, super smart line-by-line OCR with table/receipt alignment and handwriting/rotation dewarping, phone number & PIN/ZIP code normalization, and reliable flashlight control.",
   "releaseUrl": "https://github.com/chethanone/Sanetra/releases/tag/v5.0.0"
 }

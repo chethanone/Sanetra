@@ -260,8 +260,8 @@ class CurrencySafetyEvaluator {
       final bool isSuppressedUsdNoteConflict =
           (d.denomination.startsWith('USD_') &&
           !d.isCoin &&
-          d.confidence >= 0.50 &&
-          d.classMargin >= 0.15);
+          d.confidence >= 0.45 &&
+          d.classMargin >= 0.10);
       final bool hasSuppressedConflict =
           d.suppressedConflictConfidence >=
               CurrencyModelService.candidateMaxSuppressedConflict &&
@@ -298,21 +298,20 @@ class CurrencySafetyEvaluator {
               CurrencyModelService.candidateCoinCrossModelIoMin &&
           (enclosedByOversizedNote || !qualifiesAsGenuineCoinOnNote);
 
-      final bool isNonInrNote =
-          (d.denomination.startsWith('PHP_') ||
-              d.denomination.startsWith('USD_')) &&
-          !d.isCoin;
+      final bool isPhpNote = d.denomination.startsWith('PHP_') && !d.isCoin;
+      final bool isUsdNote = d.denomination.startsWith('USD_') && !d.isCoin;
       final double noteAspect = (!d.isCoin && d.width > 0.0 && d.height > 0.0)
           ? math.max(d.width / d.height, d.height / d.width)
           : 2.0;
       final bool hasBanknoteExtremeAspect =
           !d.isCoin &&
           frameArea > 0.0 &&
-          (noteAspect < (isNonInrNote ? 1.20 : 1.15) || noteAspect > 3.60);
+          (noteAspect < (isPhpNote ? 1.20 : (isUsdNote ? 1.08 : 1.15)) ||
+              noteAspect > (isPhpNote ? 3.60 : 3.80));
       final bool hasSmallBanknoteArea =
           !d.isCoin &&
           frameArea > 0.0 &&
-          areaFrac < (isNonInrNote ? 0.015 : 0.008);
+          areaFrac < (isPhpNote ? 0.015 : 0.008);
 
       final double minConf;
       final double minMargin;
@@ -320,23 +319,20 @@ class CurrencySafetyEvaluator {
         minConf =
             (d.denomination.startsWith('PHP_COIN_') ||
                 d.denomination.startsWith('USD_COIN_'))
-            ? 0.52
+            ? 0.50
             : CurrencyModelService.candidateCoinConfirmConfThreshold;
         minMargin = CurrencyModelService.candidateCoinMinClassMargin;
       } else {
-        // Non-INR banknotes have no secondary ONNX identity verifier network.
-        // Enforce robust confidence (0.58) and margin (0.20) floor to prevent
-        // background clutter, furniture patterns, or everyday objects from confirming.
-        minConf =
-            (d.denomination.startsWith('PHP_') ||
-                d.denomination.startsWith('USD_'))
-            ? 0.58
-            : CurrencyModelService.candidateConfirmConfThreshold;
-        minMargin =
-            (d.denomination.startsWith('PHP_') ||
-                d.denomination.startsWith('USD_'))
-            ? 0.20
-            : CurrencyModelService.candidateMinClassMargin;
+        if (d.denomination.startsWith('USD_')) {
+          minConf = 0.45;
+          minMargin = 0.12;
+        } else if (d.denomination.startsWith('PHP_')) {
+          minConf = 0.50;
+          minMargin = 0.15;
+        } else {
+          minConf = CurrencyModelService.candidateConfirmConfThreshold;
+          minMargin = CurrencyModelService.candidateMinClassMargin;
+        }
       }
 
       final bool isLowConf = d.confidence < minConf;

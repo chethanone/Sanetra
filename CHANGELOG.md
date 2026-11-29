@@ -6,6 +6,8 @@
   - **Indian Rupee (INR):** Complete coverage of Mahatma Gandhi Old & New series banknotes (₹10, ₹20, ₹50, ₹100, ₹200, ₹500, ₹2000) and circulating coins (₹1, ₹2, ₹5, ₹10, ₹20).
   - **Philippine Peso (PHP):** Complete New Generation Currency (NGC) and Enhanced NGC banknotes (₱20, ₱50, ₱100, ₱200, ₱500, ₱1000) and NGC coins (₱1, ₱5, ₱10, ₱20), trained and validated across handheld, partial, near, far, single, and multiple note presentations.
   - **United States Dollar (USD):** Complete Federal Reserve circulating notes ($1, $2, $5, $10, $20, $50, $100) and coins (1¢ Penny, 5¢ Nickel, 10¢ Dime, 25¢ Quarter, 50¢ Half Dollar, $1 Presidential/Sacagawea).
+  - **Robust $50 USD & Banknote Precision:** Fixed US $50 banknote denomination by eliminating false-positive cross-model coin suppression and enabling inter-class candidate NMS. Added automatic coin purging for circular seals, medallions, and portraits overlapping authentic banknotes by > 45%.
+  - **Accurate Note vs. Coin Floating Badges:** Replaced hardcoded value-based heuristics with canonical item display names across all currencies, ensuring $1, $2, and $5 notes are always labeled as authentic Notes and never as Coins.
 - **3D Flip Country Selector & Automatic Preferred Language Selection:**
   - Interactive 3D card-flip selector in Settings allowing instant toggling between India, Philippines, and USA.
   - Automated preferred first-language switching: selecting India defaults to Kannada, Philippines defaults to Tagalog, and USA defaults to English, preventing speech mismatches if the user exits without manual language selection.
@@ -22,7 +24,7 @@
   - Hardened camera torch state synchronization ensuring speech announcements and hardware LED state remain 100% in sync without ghost activation.
 - **Core Platform & Update Architecture:**
   - Built and packaged for Android `arm64-v8a` signed with the permanent release key (`b3986507...`), guaranteeing seamless in-place upgrade from v2.x and v3.x (`versionCode 17`).
-  - 251/251 passing automated regression tests across all recognition pipelines and services.
+  - 266/266 passing automated regression tests across all recognition pipelines and services.
 
 ## v3.0.1.1 (2026-11-27)
 - **Refreshed OFFLINE Status Indicator:** Updated the idle Currency Mode status pill label to `OFFLINE` with a glowing warm-yellow indicator dot (`#FFD600`), dynamically transitioning to `DETECTED (N)` with a green indicator dot (`#00E676`) upon banknote or coin detection.

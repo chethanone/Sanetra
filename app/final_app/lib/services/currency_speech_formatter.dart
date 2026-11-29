@@ -385,6 +385,18 @@ class CurrencySpeechFormatter {
     CurrencySafetyAssessment assessment, {
     required String language,
   }) {
+    // If the detected currency items belong to USD, format using USD speech
+    if (assessment.screenedDetections.any((d) => d.denomination.startsWith('USD_'))) {
+      return UsdCurrencySpeechFormatter.formatAssessmentUsd(assessment);
+    }
+    // If the detected currency items belong to PHP, format using Philippine speech
+    if (assessment.screenedDetections.any((d) => d.denomination.startsWith('PHP_'))) {
+      if (language == 'ceb-PH') {
+        return BisayaNumberNormalizer.formatAssessmentBisaya(assessment);
+      }
+      return TagalogCurrencySpeechFormatter.formatAssessmentTagalog(assessment);
+    }
+
     switch (language) {
       case 'kn-IN':
         return KannadaNumberNormalizer.formatAssessmentKannada(assessment);

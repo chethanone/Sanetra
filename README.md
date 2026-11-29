@@ -57,7 +57,7 @@ Sanetra does not require cloud OCR or cloud inference for its normal recognition
 - **Localized OCR prompts:** OCR guidance and scene summaries are spoken in the selected language.
 - **Flashlight fixes:** the hardware torch now reliably turns on when announced, auto-flashlight uses luminance hysteresis to avoid false or stuck ON states, and flashlight announcements are no longer dropped.
 
-The release summary reports **259/259 automated tests passed** across the currency tracker and safety, Philippine and US currency, country/voice selector, speech, OCR layout/handwriting/number-normalization, flashlight, candidate-replay and updater test groups. Automated tests are not a substitute for physical-device validation across all Android models and real-world conditions.
+The release summary reports **266/266 automated tests passed** across the currency tracker and safety, Philippine and US currency, country/voice selector, speech, OCR layout/handwriting/number-normalization, flashlight, candidate-replay and updater test groups. Automated tests are not a substitute for physical-device validation across all Android models and real-world conditions.
 
 ## Technology
 

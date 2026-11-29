@@ -16,7 +16,10 @@ class BanknoteOverlayPainter extends CustomPainter {
   });
 
   static Color getColorForValue(int value, {String denomination = ''}) {
-    if (denomination.contains('COIN') || value < 10) {
+    final isCoin = denomination.contains('COIN') ||
+        denomination.contains('SENTIMO') ||
+        (denomination.startsWith('INR_') && value < 10);
+    if (isCoin) {
       switch (value) {
         case 1:
           return const Color(0xFFD7CCC8); // Copper / bronze
@@ -145,9 +148,10 @@ class BanknoteOverlayPainter extends CustomPainter {
       } else if (isUnrecognised && detection.value == 0) {
         labelText = 'UNRECOGNISED';
       } else {
-        final sym = detection.denomination.contains('PHP') ? '₱' : currencySymbol;
-        final isCoin = detection.denomination.contains('COIN') || detection.value < 10;
-        final baseLabel = isCoin ? '$sym${detection.value} Coin' : '$sym${detection.value}';
+        final baseLabel = CurrencyModelService.formatItemDisplayName(
+          detection.denomination,
+          detection.value,
+        );
         labelText = detection.isConflicting
             ? '$baseLabel ?'
             : (detection.isTentative ? '~$baseLabel' : baseLabel);

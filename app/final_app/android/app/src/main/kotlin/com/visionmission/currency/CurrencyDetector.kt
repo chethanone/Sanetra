@@ -600,7 +600,7 @@ class CurrencyDetector(
                 @Suppress("UNCHECKED_CAST")
                 val rawNoteOutput = noteResults[0].value as Array<Array<FloatArray>>
                 val tDecode = System.nanoTime()
-                rawNoteDetections = if (isCandidateMode) {
+                rawNoteDetections = if (isCandidateMode || countryCode == "PH" || countryCode == "US") {
                     decodeAndNmsCandidate(
                         rawOutput = rawNoteOutput[0],
                         numClasses = activeBanknoteClasses.size,
@@ -651,12 +651,8 @@ class CurrencyDetector(
                 if (textureStdDev < 3.0f && note.confidence < 0.55f) return@filter false
             }
 
-            // Cross-model suppression: If note overlaps with a detected coin and is relatively small (< 25% of frame)
-            val overlapsCoin = coinDetections.any { coin ->
-                val overlapFraction = calculateIntersectionOverMinArea(note.box, coin.box)
-                overlapFraction > 0.25f
-            }
-            if (overlapsCoin && noteAreaFrac < 0.25f) return@filter false
+            // Do not suppress banknotes due to internal coin detections; watermark/seal false positives
+            // in coin detector are handled by cross-model coin suppression below.
 
             if (isCandidateMode && isSpuriousCoinWrappingBanknote(
                     note = note,
@@ -776,10 +772,18 @@ class CurrencyDetector(
         } else {
             verifiedBanknotes
         }
-        val screenedCoins = if (isCandidateMode) {
+        val baseScreenedCoins = if (isCandidateMode) {
             screenCoinSafety(verifiedCoins, screenedBanknotes, frameArea, prep.orientedBitmap)
         } else {
             verifiedCoins
+        }
+        // Purge any spurious coin detections located inside detected banknotes (watermarks, portraits, seals)
+        val screenedCoins = baseScreenedCoins.filter { coin ->
+            val overlapsBanknote = screenedBanknotes.any { note ->
+                note.className != "INVALID" && note.className != "UNRECOGNISED" &&
+                calculateIntersectionOverMinArea(coin.box, note.box) > 0.45f
+            }
+            !overlapsBanknote
         }
 
         val allScreened = screenedBanknotes + screenedCoins
@@ -1808,7 +1812,7 @@ class CurrencyDetector(
             var maxBanknoteIoMin = 0.0f
             var maxEnclosingNoteAreaFrac = 0.0f
             for (note in banknotes) {
-                if (note.confirmationState != "confirmed") continue
+                if (note.className == "INVALID" || note.className == "UNRECOGNISED") continue
                 val noteIoMin = calculateIntersectionOverMinArea(d.box, note.box)
                 if (noteIoMin > maxBanknoteIoMin) maxBanknoteIoMin = noteIoMin
                 if (noteIoMin >= CANDIDATE_COIN_CROSS_MODEL_IOMIN && frameArea > 0f) {
