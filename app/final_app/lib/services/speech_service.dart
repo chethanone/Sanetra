@@ -640,9 +640,53 @@ class SpeechService {
         );
         return false;
       }
+
+      // If unit test provides a custom Bisaya speak override, do not touch _tts:
+      if (_bisayaSpeakOverride != null) {
+        _lastPreparedLang = 'ceb-PH';
+        _lastPreparedRate = 1.0;
+        _lastPreparedVoiceName = _selectedVoices['ceb-PH']?['name'] ?? 'recorded_pcm_clips';
+        return true;
+      }
+
+      // In production, configure Google TTS with the Philippine local voice (fil-PH / tl-PH)
+      // so any synthesized Cebuano / Bisaya text is spoken with authentic Philippine phonetics,
+      // never with English or Hindi accents!
+      var voice = _selectedVoices['fil-PH'];
+      if (voice == null) {
+        try {
+          final voicesRaw = await _tts.getVoices;
+          final List<Map<String, String>> allVoices = [];
+          if (voicesRaw is List) {
+            for (final v in voicesRaw) {
+              if (v is Map) {
+                allVoices.add(
+                  v.map((k, val) => MapEntry(k.toString(), val?.toString() ?? '')),
+                );
+              }
+            }
+          }
+          voice = selectBestVoice('fil-PH', allVoices) ?? selectBestVoice('tl-PH', allVoices);
+          if (voice != null) {
+            _selectedVoices['fil-PH'] = voice;
+          }
+        } catch (_) {}
+      }
+
+      final targetLocale = voice?['locale'] ?? 'fil-PH';
+      try {
+        await _tts.setLanguage(targetLocale);
+        if (voice != null) {
+          await _applyVoice(voice);
+        }
+        await _tts.setSpeechRate(0.48);
+      } catch (e) {
+        debugPrint('[TTS-AUDIO] ceb-PH voice preparation error: $e');
+      }
+
       _lastPreparedLang = 'ceb-PH';
-      _lastPreparedRate = 1.0;
-      _lastPreparedVoiceName = _selectedVoices['ceb-PH']?['name'] ?? 'recorded_pcm_clips';
+      _lastPreparedRate = 0.48;
+      _lastPreparedVoiceName = voice?['name'] ?? 'fil-ph-x-fic-local';
       return true;
     }
 
@@ -773,9 +817,43 @@ class SpeechService {
     _isSpeaking = true;
 
     try {
-      if (_lastPreparedLang == 'ceb-PH' && _bisayaSpeakOverride != null) {
-        final res = await _bisayaSpeakOverride(chunk, _lastPreparedRate ?? 1.0);
-        debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
+      if (_lastPreparedLang == 'ceb-PH') {
+        if (_bisayaSpeakOverride != null) {
+          final res = await _bisayaSpeakOverride(chunk, _lastPreparedRate ?? 1.0);
+          debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
+        } else if (bisayaClips != null && bisayaClips.isNotEmpty) {
+          try {
+            final res = await _bisayaChannel.invokeMethod<dynamic>('speak', {
+              'text': chunk,
+              'clips': bisayaClips,
+            });
+            debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
+          } catch (e) {
+            debugPrint('[BISAYA-AUDIO] Channel speak failed, fallback to TTS: $e');
+            final speakFuture = _tts.speak(chunk);
+            final speakRes = await Future.any<dynamic>([
+              speakFuture,
+              completer.future.then((_) => 'interrupted'),
+            ]).timeout(const Duration(seconds: 15));
+            debugPrint('[TTS-RESULT] res=$speakRes epoch=$myEpoch/$_speechEpoch');
+          }
+        } else {
+          final speakFuture = _tts.speak(chunk);
+          final speakRes =
+              await Future.any<dynamic>([
+                speakFuture,
+                completer.future.then((_) => 'interrupted'),
+              ]).timeout(
+                const Duration(seconds: 15),
+                onTimeout: () {
+                  debugPrint(
+                    '[TTS-AUDIO] speak() timeout after 15s for "$chunk"',
+                  );
+                  return 'timeout';
+                },
+              );
+          debugPrint('[TTS-RESULT] res=$speakRes epoch=$myEpoch/$_speechEpoch');
+        }
       } else {
         final speakFuture = _tts.speak(chunk);
         final speakRes =
