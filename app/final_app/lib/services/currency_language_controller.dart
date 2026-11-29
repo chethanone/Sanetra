@@ -213,6 +213,26 @@ class CurrencyLanguageController {
     if (!isValidCode(code)) return;
     _selectedCode = code;
     _selectedCountryCode = countryForLanguage(code);
+    onPreferenceChanged?.call(_selectedCode);
+  }
+
+  /// Restore saved country and language preferences silently on startup
+  /// without triggering asynchronous file-write callbacks.
+  void restorePreferences({String? countryCode, String? languageCode}) {
+    if (countryCode != null &&
+        kCurrencyCountries.any((c) => c.code == countryCode)) {
+      _selectedCountryCode = countryCode;
+    }
+    if (languageCode != null && isValidCode(languageCode)) {
+      if (currentCountry.languages.any((l) => l.code == languageCode)) {
+        _selectedCode = languageCode;
+      } else {
+        _selectedCode = currentCountry.languages.first.code;
+      }
+    } else {
+      _selectedCode = currentCountry.languages.first.code;
+    }
+    _selectedCountryCode = countryForLanguage(_selectedCode);
   }
 
   void setPopupFace(PopupFace face) {

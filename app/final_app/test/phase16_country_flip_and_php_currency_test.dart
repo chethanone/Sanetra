@@ -8,6 +8,7 @@ import 'package:vision_assistant/services/currency_safety_evaluator.dart';
 import 'package:vision_assistant/services/currency_speech_formatter.dart';
 import 'package:vision_assistant/services/mode_transition_controller.dart';
 import 'package:vision_assistant/services/php_currency_speech_formatter.dart';
+import 'package:vision_assistant/services/speech_service.dart';
 import 'package:vision_assistant/services/tagalog_currency_speech_formatter.dart';
 import 'package:vision_assistant/services/tagalog_number_normalizer.dart';
 
@@ -1220,6 +1221,71 @@ void main() {
       final res2 = tracker.updateWithSafety([singleFrameBlip], imageWidth: 640, imageHeight: 480);
       expect(res2.activeDetections.first.uncertaintyReasons.contains('TEMPORAL_WARMUP'), isFalse);
       expect(res2.activeDetections.first.confirmationState, DetectionConfirmationState.confirmed);
+    });
+  });
+
+  group('Tagalog Selector Clip & Persistent Speech Tests', () {
+    test('SpeechService maps fil-PH and tl-PH to confirm_tagalog, never confirm_en', () {
+      expect(SpeechService.mapLanguageToSelectorClip('fil-PH'), 'confirm_tagalog');
+      expect(SpeechService.mapLanguageToSelectorClip('tl-PH'), 'confirm_tagalog');
+      expect(SpeechService.mapLanguageToSelectorClip('ceb-PH'), 'confirm_bisaya');
+      expect(SpeechService.mapLanguageToSelectorClip('kn-IN'), 'confirm_kn');
+      expect(SpeechService.mapLanguageToSelectorClip('hi-IN'), 'confirm_hi');
+      expect(SpeechService.mapLanguageToSelectorClip('en-IN'), 'confirm_en');
+      expect(SpeechService.mapLanguageToSelectorClip('en-US'), 'confirm_en');
+    });
+
+    test('Philippines selector cycles between Bisaya and Tagalog', () {
+      final ctrl = CurrencyLanguageController(initialLanguage: 'ceb-PH');
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH', 'fil-PH']);
+      expect(ctrl.selectedCode, 'ceb-PH');
+
+      // Navigate down lands on Tagalog
+      final next = ctrl.navigateDown();
+      expect(next.code, 'fil-PH');
+      expect(next.label, 'Tagalog');
+      expect(next.spokenConfirm, 'Tagalog');
+      expect(ctrl.selectedCode, 'fil-PH');
+
+      // Navigating up cycles back to Bisaya
+      final prev = ctrl.navigateUp();
+      expect(prev.code, 'ceb-PH');
+      expect(prev.label, 'Bisaya');
+    });
+
+    test('restorePreferences keeps fil-PH without resetting to default ceb-PH', () {
+      final ctrl = CurrencyLanguageController(initialLanguage: 'en-IN');
+      ctrl.restorePreferences(countryCode: 'PH', languageCode: 'fil-PH');
+
+      expect(ctrl.selectedCountryCode, 'PH');
+      expect(ctrl.currentCountry.code, 'PH');
+      expect(ctrl.selectedCode, 'fil-PH');
+      expect(ctrl.selectedOption.label, 'Tagalog');
+    });
+
+    test('Tagalog currency speech formats properly in Tagalog instead of Bisaya', () {
+      final det100 = _detPhp('PHP_PAPER_100', 100, isPolymer: false);
+      final assessment = CurrencySafetyEvaluator.evaluate(
+        [det100],
+        candidateMode: true,
+        imageWidth: 640,
+        imageHeight: 480,
+      );
+
+      final speechTagalog = CurrencySpeechFormatter.formatAssessment(
+        assessment,
+        language: 'fil-PH',
+      );
+      final speechBisaya = CurrencySpeechFormatter.formatAssessment(
+        assessment,
+        language: 'ceb-PH',
+      );
+
+      expect(speechTagalog, contains('isang daang'));
+      expect(speechTagalog, contains('piso'));
+      expect(speechTagalog, isNot(contains('usa ka gatos'))); // Bisaya phrasing
+      expect(speechBisaya, contains('usa ka gatos'));
     });
   });
 }

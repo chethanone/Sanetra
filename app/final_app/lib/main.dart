@@ -376,31 +376,22 @@ class _CameraScreenState extends State<CameraScreen>
         savedLang = (await file.readAsString()).trim();
       }
 
-      if (savedCountry != null &&
-          kCurrencyCountries.any((c) => c.code == savedCountry)) {
-        _languageController.setCountry(savedCountry);
-      }
+      _languageController.restorePreferences(
+        countryCode: savedCountry,
+        languageCode: savedLang,
+      );
 
-      if (savedLang != null &&
-          CurrencyLanguageController.isValidCode(savedLang)) {
-        if (_languageController.currentCountry.languages.any(
-          (l) => l.code == savedLang,
-        )) {
-          _languageController.setSelectedCode(savedLang);
-        } else {
-          _languageController.setSelectedCode(
-            _languageController.currentCountry.languages.first.code,
-          );
-        }
-      }
+      final activeCountry = _languageController.selectedCountryCode;
+      final activeLang = _languageController.selectedCode;
 
       if (mounted) {
         setState(() {
-          _currencyLanguage = _languageController.selectedCode;
+          _currencyLanguage = activeLang;
           _syncCurrencyRegionForLanguage(_currencyLanguage);
         });
+        unawaited(_currencyModelService.switchCountry(activeCountry));
         debugPrint(
-          '[PREF] Loaded currency: country=${_languageController.currentCountry.code}, lang=$_currencyLanguage',
+          '[PREF] Loaded currency: country=$activeCountry, lang=$_currencyLanguage',
         );
       }
     } catch (e) {
@@ -1607,6 +1598,15 @@ class _CameraScreenState extends State<CameraScreen>
           _languageController.selectedCountryCode,
         ),
       );
+    } else {
+      _currencyLanguage = _languageController.selectedCode;
+      _syncCurrencyRegionForLanguage(_currencyLanguage);
+      unawaited(_saveCurrencyLanguagePreference(_currencyLanguage));
+      unawaited(
+        _saveCurrencyCountryPreference(
+          _languageController.selectedCountryCode,
+        ),
+      );
     }
 
     setState(() => _showLanguagePopup = false);
@@ -2441,6 +2441,7 @@ class _CameraScreenState extends State<CameraScreen>
                         _currencyLanguage = lang.code;
                         _syncCurrencyRegionForLanguage(lang.code);
                       });
+                      unawaited(_saveCurrencyLanguagePreference(lang.code));
                       _resetLanguagePopupTimer();
                     },
                     child: _buildLanguageOptionRow(

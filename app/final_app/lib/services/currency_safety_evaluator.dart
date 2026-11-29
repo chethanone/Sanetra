@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'currency_model_service.dart';
 
 enum AnnouncementSafetyStatus {
@@ -144,9 +145,14 @@ class CurrencySafetyEvaluator {
         conflictingCount: 0,
         hasUncertainCount: false,
         reasons: const {},
-        spokenMessage: _buildConfirmedSpeech(detections, total, includeConfirmedPrefix: false),
+        spokenMessage: _buildConfirmedSpeech(
+          detections,
+          total,
+          includeConfirmedPrefix: false,
+        ),
         bannerHeadline: _buildBreakdownHeadline(detections),
-        bannerSubtitle: '${detections.length} item${detections.length == 1 ? '' : 's'} in view',
+        bannerSubtitle:
+            '${detections.length} item${detections.length == 1 ? '' : 's'} in view',
       );
     }
 
@@ -180,12 +186,17 @@ class CurrencySafetyEvaluator {
           final iomin = computeIoMin(d, other);
 
           final dDiag = math.sqrt(d.width * d.width + d.height * d.height);
-          final oDiag = math.sqrt(other.width * other.width + other.height * other.height);
+          final oDiag = math.sqrt(
+            other.width * other.width + other.height * other.height,
+          );
           final minDiag = math.min(dDiag, oDiag);
           final dx = d.centerX - other.centerX;
           final dy = d.centerY - other.centerY;
-          final normCenterDist = minDiag > 0.0 ? math.sqrt(dx * dx + dy * dy) / minDiag : 1.0;
-          final isCoLocated = normCenterDist < 0.20 && (iou >= 0.60 || iomin >= 0.80);
+          final normCenterDist = minDiag > 0.0
+              ? math.sqrt(dx * dx + dy * dy) / minDiag
+              : 1.0;
+          final isCoLocated =
+              normCenterDist < 0.20 && (iou >= 0.60 || iomin >= 0.80);
 
           // Only cross-class pairs can trigger overlap conflict; same denomination held together is valid
           if (d.classId != other.classId) {
@@ -197,7 +208,8 @@ class CurrencySafetyEvaluator {
           }
         } else if (d.isCoin &&
             !other.isCoin &&
-            other.confidence >= CurrencyModelService.candidateConfirmConfThreshold &&
+            other.confidence >=
+                CurrencyModelService.candidateConfirmConfThreshold &&
             !other.isConflicting) {
           final crossIoMin = computeIoMin(d, other);
           if (crossIoMin > maxCrossModelBanknoteIoMin) {
@@ -216,31 +228,43 @@ class CurrencySafetyEvaluator {
       final reasons = <String>{...d.uncertaintyReasons};
 
       final bool hasMissingStale = d.framesMissing > 0;
-      final bool hasOverlap = hasTrueOverlapConflict ||
+      final bool hasOverlap =
+          hasTrueOverlapConflict ||
           maxCrossClassIoU > CurrencyModelService.candidateMaxInterBoxIoU ||
           maxCrossClassIoMin > CurrencyModelService.candidateMaxInterBoxIoMin;
-      final bool isSuppressed25Conflict = ((d.denomination == 'INR_2_COIN' && d.suppressedConflictClassName == 'INR_5_COIN') ||
-          (d.denomination == 'INR_5_COIN' && d.suppressedConflictClassName == 'INR_2_COIN')) &&
+      final bool isSuppressed25Conflict =
+          ((d.denomination == 'INR_2_COIN' &&
+                  d.suppressedConflictClassName == 'INR_5_COIN') ||
+              (d.denomination == 'INR_5_COIN' &&
+                  d.suppressedConflictClassName == 'INR_2_COIN')) &&
           (d.confidence >= 0.88 && d.classMargin >= 0.50);
-      final bool isSuppressed12Conflict = ((d.denomination == 'INR_1_COIN' && d.suppressedConflictClassName == 'INR_2_COIN') ||
-          (d.denomination == 'INR_2_COIN' && d.suppressedConflictClassName == 'INR_1_COIN')) &&
+      final bool isSuppressed12Conflict =
+          ((d.denomination == 'INR_1_COIN' &&
+                  d.suppressedConflictClassName == 'INR_2_COIN') ||
+              (d.denomination == 'INR_2_COIN' &&
+                  d.suppressedConflictClassName == 'INR_1_COIN')) &&
           (d.confidence >= 0.45 && d.classMargin >= 0.12);
-      final bool isSuppressedPhpCoinConflict = (d.denomination.startsWith('PHP_COIN_') &&
+      final bool isSuppressedPhpCoinConflict =
+          (d.denomination.startsWith('PHP_COIN_') &&
           d.confidence >= 0.50 &&
           d.classMargin >= 0.15);
-      final bool isSuppressedPhpNoteConflict = (d.denomination.startsWith('PHP_') &&
+      final bool isSuppressedPhpNoteConflict =
+          (d.denomination.startsWith('PHP_') &&
           !d.isCoin &&
           d.confidence >= 0.50 &&
           d.classMargin >= 0.15);
-      final bool isSuppressedUsdCoinConflict = (d.denomination.startsWith('USD_COIN_') &&
+      final bool isSuppressedUsdCoinConflict =
+          (d.denomination.startsWith('USD_COIN_') &&
           d.confidence >= 0.50 &&
           d.classMargin >= 0.15);
-      final bool isSuppressedUsdNoteConflict = (d.denomination.startsWith('USD_') &&
+      final bool isSuppressedUsdNoteConflict =
+          (d.denomination.startsWith('USD_') &&
           !d.isCoin &&
           d.confidence >= 0.50 &&
           d.classMargin >= 0.15);
       final bool hasSuppressedConflict =
-          d.suppressedConflictConfidence >= CurrencyModelService.candidateMaxSuppressedConflict &&
+          d.suppressedConflictConfidence >=
+              CurrencyModelService.candidateMaxSuppressedConflict &&
           !isSuppressed25Conflict &&
           !isSuppressed12Conflict &&
           !isSuppressedPhpCoinConflict &&
@@ -252,37 +276,50 @@ class CurrencySafetyEvaluator {
       final double coinAspect = (d.isCoin && d.width > 0.0 && d.height > 0.0)
           ? d.width / d.height
           : 1.0;
-      final bool enclosedByOversizedNote = frameArea > 0.0 &&
+      final bool enclosedByOversizedNote =
+          frameArea > 0.0 &&
           maxEnclosingNoteAreaFrac >=
               CurrencyModelService.candidateSpuriousWrapperNoteMinAreaFrac;
-      final bool qualifiesAsGenuineCoinOnNote = d.isCoin &&
+      final bool qualifiesAsGenuineCoinOnNote =
+          d.isCoin &&
           !enclosedByOversizedNote &&
           !hasSuppressedConflict &&
-          d.confidence >= CurrencyModelService.candidateCoinConfirmConfThreshold &&
+          d.confidence >=
+              CurrencyModelService.candidateCoinConfirmConfThreshold &&
           d.classMargin >= CurrencyModelService.candidateCoinOnNoteMinMargin &&
           (frameArea <= 0.0 ||
-              areaFrac >= CurrencyModelService.candidateCoinOnNoteMinAreaFrac) &&
+              areaFrac >=
+                  CurrencyModelService.candidateCoinOnNoteMinAreaFrac) &&
           coinAspect >= CurrencyModelService.candidateCoinOnNoteMinAspect &&
           coinAspect <= CurrencyModelService.candidateCoinOnNoteMaxAspect;
-      final bool hasCrossModelConflict = d.isCoin &&
-          maxCrossModelBanknoteIoMin >= CurrencyModelService.candidateCoinCrossModelIoMin &&
+      final bool hasCrossModelConflict =
+          d.isCoin &&
+          maxCrossModelBanknoteIoMin >=
+              CurrencyModelService.candidateCoinCrossModelIoMin &&
           (enclosedByOversizedNote || !qualifiesAsGenuineCoinOnNote);
 
-      final bool isNonInrNote = (d.denomination.startsWith('PHP_') || d.denomination.startsWith('USD_')) && !d.isCoin;
+      final bool isNonInrNote =
+          (d.denomination.startsWith('PHP_') ||
+              d.denomination.startsWith('USD_')) &&
+          !d.isCoin;
       final double noteAspect = (!d.isCoin && d.width > 0.0 && d.height > 0.0)
           ? math.max(d.width / d.height, d.height / d.width)
           : 2.0;
-      final bool hasBanknoteExtremeAspect = !d.isCoin &&
+      final bool hasBanknoteExtremeAspect =
+          !d.isCoin &&
           frameArea > 0.0 &&
           (noteAspect < (isNonInrNote ? 1.20 : 1.15) || noteAspect > 3.60);
-      final bool hasSmallBanknoteArea = !d.isCoin &&
+      final bool hasSmallBanknoteArea =
+          !d.isCoin &&
           frameArea > 0.0 &&
           areaFrac < (isNonInrNote ? 0.015 : 0.008);
 
       final double minConf;
       final double minMargin;
       if (d.isCoin) {
-        minConf = (d.denomination.startsWith('PHP_COIN_') || d.denomination.startsWith('USD_COIN_'))
+        minConf =
+            (d.denomination.startsWith('PHP_COIN_') ||
+                d.denomination.startsWith('USD_COIN_'))
             ? 0.52
             : CurrencyModelService.candidateCoinConfirmConfThreshold;
         minMargin = CurrencyModelService.candidateCoinMinClassMargin;
@@ -290,10 +327,14 @@ class CurrencySafetyEvaluator {
         // Non-INR banknotes have no secondary ONNX identity verifier network.
         // Enforce robust confidence (0.58) and margin (0.20) floor to prevent
         // background clutter, furniture patterns, or everyday objects from confirming.
-        minConf = (d.denomination.startsWith('PHP_') || d.denomination.startsWith('USD_'))
+        minConf =
+            (d.denomination.startsWith('PHP_') ||
+                d.denomination.startsWith('USD_'))
             ? 0.58
             : CurrencyModelService.candidateConfirmConfThreshold;
-        minMargin = (d.denomination.startsWith('PHP_') || d.denomination.startsWith('USD_'))
+        minMargin =
+            (d.denomination.startsWith('PHP_') ||
+                d.denomination.startsWith('USD_'))
             ? 0.20
             : CurrencyModelService.candidateMinClassMargin;
       }
@@ -301,12 +342,14 @@ class CurrencySafetyEvaluator {
       final bool isLowConf = d.confidence < minConf;
       final bool isNarrowMargin = d.classMargin < minMargin;
 
-      final bool hasCoinExtremeAspect = d.isCoin &&
+      final bool hasCoinExtremeAspect =
+          d.isCoin &&
           d.width > 0.0 &&
           d.height > 0.0 &&
           (coinAspect < CurrencyModelService.candidateCoinMinAspectRatio ||
               coinAspect > CurrencyModelService.candidateCoinMaxAspectRatio);
-      final bool hasSmallCoinArea = d.isCoin &&
+      final bool hasSmallCoinArea =
+          d.isCoin &&
           frameArea > 0.0 &&
           areaFrac < CurrencyModelService.candidateCoinMinAreaFrac;
 
@@ -327,7 +370,8 @@ class CurrencySafetyEvaluator {
       if (isNarrowMargin) reasons.add('NARROW_CLASS_MARGIN');
       if (hasCoinExtremeAspect) reasons.add('COIN_EXTREME_ASPECT_RATIO');
       if (hasSmallCoinArea) reasons.add('SMALL_COIN_AREA');
-      if (hasBanknoteExtremeAspect) reasons.add('BANKNOTE_EXTREME_ASPECT_RATIO');
+      if (hasBanknoteExtremeAspect)
+        reasons.add('BANKNOTE_EXTREME_ASPECT_RATIO');
       if (hasSmallBanknoteArea) reasons.add('SMALL_BANKNOTE_AREA');
 
       final DetectionConfirmationState state;
@@ -366,15 +410,26 @@ class CurrencySafetyEvaluator {
       );
     }
 
-    final bool hasInvalidCurrency = allReasons.contains('INVALID_CURRENCY_DETECTED') ||
+    final bool hasInvalidCurrency =
+        allReasons.contains('INVALID_CURRENCY_DETECTED') ||
         allReasons.contains('FOREIGN_CURRENCY_DETECTED') ||
-        screened.any((d) => d.denomination == 'INVALID' || d.uncertaintyReasons.contains('INVALID_CURRENCY_DETECTED'));
-    final bool hasUnrecognisedCurrency = allReasons.contains('UNRECOGNISED_CURRENCY') ||
+        screened.any(
+          (d) =>
+              d.denomination == 'INVALID' ||
+              d.uncertaintyReasons.contains('INVALID_CURRENCY_DETECTED'),
+        );
+    final bool hasUnrecognisedCurrency =
+        allReasons.contains('UNRECOGNISED_CURRENCY') ||
         allReasons.contains('IDENTITY_UNKNOWN') ||
-        screened.any((d) => d.denomination == 'UNRECOGNISED' || d.uncertaintyReasons.contains('UNRECOGNISED_CURRENCY'));
+        screened.any(
+          (d) =>
+              d.denomination == 'UNRECOGNISED' ||
+              d.uncertaintyReasons.contains('UNRECOGNISED_CURRENCY'),
+        );
 
     final bool hasIdentityBlock = hasInvalidCurrency || hasUnrecognisedCurrency;
-    final bool uncertainCount = hasUncertainObjectCount ||
+    final bool uncertainCount =
+        hasUncertainObjectCount ||
         overlapHazard ||
         hasIdentityBlock ||
         allReasons.contains('AMBIGUOUS_COUNT') ||
@@ -386,12 +441,25 @@ class CurrencySafetyEvaluator {
 
     final int visibleSum = screened.fold<int>(0, (s, d) => s + d.value);
 
-    final confirmed = screened.where((d) => d.confirmationState == DetectionConfirmationState.confirmed).toList();
-    final tentative = screened.where((d) => d.confirmationState == DetectionConfirmationState.tentative).toList();
-    final conflicting = screened.where((d) => d.confirmationState == DetectionConfirmationState.conflicting).toList();
+    final confirmed = screened
+        .where(
+          (d) => d.confirmationState == DetectionConfirmationState.confirmed,
+        )
+        .toList();
+    final tentative = screened
+        .where(
+          (d) => d.confirmationState == DetectionConfirmationState.tentative,
+        )
+        .toList();
+    final conflicting = screened
+        .where(
+          (d) => d.confirmationState == DetectionConfirmationState.conflicting,
+        )
+        .toList();
 
     // 1. SAFETY GATE: Active conflict, oscillation, or hand-occluded disagreement MUST trigger assistive guidance!
-    final bool hasConflict = conflicting.isNotEmpty ||
+    final bool hasConflict =
+        conflicting.isNotEmpty ||
         conflictingCount > 0 ||
         hasInvalidCurrency ||
         allReasons.contains('INCOMPLETE_SCENE') ||
@@ -412,26 +480,22 @@ class CurrencySafetyEvaluator {
       conflictHeadline = 'Unrecognised';
       conflictSubtitle = 'UNRECOGNISED · Hold steady';
     } else if (allReasons.contains('INCOMPLETE_SCENE')) {
-      conflictGuidance =
-          'Some currency items are temporarily unclear. Please hold steady in better light and try again.';
+      conflictGuidance = 'Some currency items are temporarily unclear. Please hold steady in better light and try again.';
       conflictHeadline = 'Incomplete scene';
       conflictSubtitle = 'INCOMPLETE SCENE · Waiting for steady view';
     } else if (allReasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
         allReasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT')) {
-      conflictGuidance =
-          'Difficult to denominate. Currency is partially covered, please uncover the note.';
+      conflictGuidance = 'Difficult to denominate. Currency is partially covered, please uncover the note.';
       conflictHeadline = 'Difficult to denominate';
       conflictSubtitle = 'NOTE COVERED · Uncover to verify';
     } else if (allReasons.contains('MERGED_BOX_SUSPECTED') ||
         allReasons.contains('UNCERTAIN_COUNT') ||
         overlapHazard) {
-      conflictGuidance =
-          'Difficult to denominate. Multiple currencies may be overlapping, please spread them apart to verify count.';
+      conflictGuidance = 'Difficult to denominate. Multiple currencies may be overlapping, please spread them apart to verify count.';
       conflictHeadline = 'Difficult to denominate';
       conflictSubtitle = 'UNCERTAIN COUNT · Spread stacked notes';
     } else {
-      conflictGuidance =
-          'Difficult to denominate. Please adjust lighting or angle and try again.';
+      conflictGuidance = 'Difficult to denominate. Please adjust lighting or angle and try again.';
       conflictHeadline = 'Difficult to denominate';
       conflictSubtitle = 'CONFLICT DETECTED · Hold steady';
     }
@@ -445,7 +509,9 @@ class CurrencySafetyEvaluator {
         visibleDetectedSumRupees: visibleSum,
         confirmedCount: 0,
         tentativeCount: tentative.length,
-        conflictingCount: conflicting.isNotEmpty ? conflicting.length : (conflictingCount > 0 ? conflictingCount : 1),
+        conflictingCount: conflicting.isNotEmpty
+            ? conflicting.length
+            : (conflictingCount > 0 ? conflictingCount : 1),
         hasUncertainCount: true,
         reasons: allReasons,
         spokenMessage: conflictGuidance,
@@ -472,36 +538,40 @@ class CurrencySafetyEvaluator {
         conflictingCount: 0,
         hasUncertainCount: !totalConfirmed,
         reasons: allReasons,
-        spokenMessage: _buildConfirmedSpeech(confirmed, confirmedSum, includeConfirmedPrefix: candidateMode),
+        spokenMessage: _buildConfirmedSpeech(
+          confirmed,
+          confirmedSum,
+          includeConfirmedPrefix: candidateMode,
+        ),
         bannerHeadline: _buildBreakdownHeadline(confirmed),
-        bannerSubtitle: 'RECOGNIZED · ${confirmed.length} item${confirmed.length == 1 ? '' : 's'}',
+        bannerSubtitle:
+            'RECOGNIZED · ${confirmed.length} item${confirmed.length == 1 ? '' : 's'}',
       );
     }
 
     if (tentative.isNotEmpty) {
       final String tentativeSpeech;
-      final bool isCovered = allReasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
+      final bool isCovered =
+          allReasons.contains('TRUNCATED_OR_OCCLUDED_NOTE') ||
           allReasons.contains('HAND_OCCLUDED_SPLIT_DISAGREEMENT');
       if (isCovered) {
-        tentativeSpeech =
-            'Difficult to denominate. Currency is partially covered, please uncover the note.';
+        tentativeSpeech = 'Difficult to denominate. Currency is partially covered, please uncover the note.';
       } else if (allReasons.contains('MERGED_BOX_SUSPECTED')) {
-        tentativeSpeech =
-            'Difficult to denominate. Multiple currencies may be overlapping, please spread them apart to verify count.';
+        tentativeSpeech = 'Difficult to denominate. Multiple currencies may be overlapping, please spread them apart to verify count.';
       } else if (hasUnrecognisedCurrency ||
           allReasons.contains('IDENTITY_UNKNOWN') ||
           allReasons.contains('UNRECOGNISED_CURRENCY')) {
-        tentativeSpeech =
-            'Unrecognised currency. Hold steady and try again.';
+        tentativeSpeech = 'Unrecognised currency. Hold steady and try again.';
       } else if (tentative.length == 1) {
         final d = tentative.first;
-        final spokenUnit =
-            CurrencyModelService.formatItemSpokenName(d.denomination, d.value);
+        final spokenUnit = CurrencyModelService.formatItemSpokenName(
+          d.denomination,
+          d.value,
+        );
         tentativeSpeech =
             'Difficult to denominate. Possible $spokenUnit, not confirmed. Hold steady in better light and try again.';
       } else {
-        tentativeSpeech =
-            'Difficult to denominate. Hold steady in better light and try again.';
+        tentativeSpeech = 'Difficult to denominate. Hold steady in better light and try again.';
       }
 
       return CurrencySafetyAssessment(
@@ -545,7 +615,10 @@ class CurrencySafetyEvaluator {
   static String _buildBreakdownHeadline(List<CurrencyDetection> detections) {
     final countMap = <String, int>{};
     for (final d in detections) {
-      final name = CurrencyModelService.formatItemDisplayName(d.denomination, d.value);
+      final name = CurrencyModelService.formatItemDisplayName(
+        d.denomination,
+        d.value,
+      );
       countMap[name] = (countMap[name] ?? 0) + 1;
     }
     return countMap.entries.map((e) => '${e.value}× ${e.key}').join(' · ');
@@ -572,7 +645,12 @@ class CurrencySafetyEvaluator {
     countMap.forEach((denom, count) {
       final val = valueMap[denom] ?? 0;
       final spokenUnit = CurrencyModelService.formatItemSpokenName(denom, val);
-      parts.add(count == 1 ? spokenUnit : '$count $spokenUnit' 's');
+      parts.add(
+        count == 1
+            ? spokenUnit
+            : '$count $spokenUnit'
+                  's',
+      );
     });
 
     final prefix = includeConfirmedPrefix ? 'Confirmed total' : 'Total';
@@ -582,4 +660,3 @@ class CurrencySafetyEvaluator {
     return '${parts.join(', ')}. $prefix, $total $unitName';
   }
 }
-

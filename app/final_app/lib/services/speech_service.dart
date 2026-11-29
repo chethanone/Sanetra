@@ -138,11 +138,21 @@ class SpeechService {
       'hi-in': 'hi-in-x-hia-local',
       'ceb-ph': 'ceb-ph-x-cba-local',
       'fil-ph': 'fil-ph-x-fic-local',
+      'tl-ph': 'fil-ph-x-fic-local',
+      'en-us': 'en-us-x-sfg-local',
     };
     final prefix = lang.toLowerCase().replaceAll('_', '-');
     final langPrefix = '${prefix.split('-').first}-';
     final matching = allVoices.where((v) {
       final loc = (v['locale'] ?? '').toLowerCase().replaceAll('_', '-');
+      if (prefix == 'fil-ph' || prefix == 'tl-ph' || prefix == 'fil' || prefix == 'tl') {
+        return loc == 'fil-ph' ||
+            loc == 'tl-ph' ||
+            loc == 'fil' ||
+            loc == 'tl' ||
+            loc.startsWith('fil-') ||
+            loc.startsWith('tl-');
+      }
       return loc == prefix || loc.startsWith(langPrefix);
     }).toList();
     if (matching.isEmpty) return null;
@@ -322,12 +332,20 @@ class SpeechService {
         }
       }
 
-      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN', 'fil-PH']) {
-        final avail = await _tts.isLanguageAvailable(lang);
-        final ok = (avail == true || avail == 1);
+      for (final lang in const ['en-IN', 'kn-IN', 'hi-IN', 'fil-PH', 'en-US']) {
+        var avail = await _tts.isLanguageAvailable(lang);
+        var ok = (avail == true || avail == 1);
+        var searchLang = lang;
+        if (!ok && (lang == 'fil-PH')) {
+          final tlAvail = await _tts.isLanguageAvailable('tl-PH');
+          if (tlAvail == true || tlAvail == 1) {
+            ok = true;
+            searchLang = 'tl-PH';
+          }
+        }
         _langAvailable[lang] = ok;
 
-        final best = selectBestVoice(lang, allVoices);
+        final best = selectBestVoice(searchLang, allVoices);
         if (best != null) {
           _selectedVoices[lang] = best;
         }
@@ -414,19 +432,26 @@ class SpeechService {
     }
   }
 
-  String _mapLanguageToSelectorClip(String lang) {
+  @visibleForTesting
+  static String mapLanguageToSelectorClip(String lang) {
     switch (lang) {
       case 'ceb-PH':
         return 'confirm_bisaya';
+      case 'fil-PH':
+      case 'tl-PH':
+        return 'confirm_tagalog';
       case 'kn-IN':
         return 'confirm_kn';
       case 'hi-IN':
         return 'confirm_hi';
       case 'en-IN':
+      case 'en-US':
       default:
         return 'confirm_en';
     }
   }
+
+  String _mapLanguageToSelectorClip(String lang) => mapLanguageToSelectorClip(lang);
 
   /// Preemptive selector announcement path: immediately invalidates older
   /// generations, interrupts active speech, and speaks only the latest
@@ -635,6 +660,13 @@ class SpeechService {
             searchLang = 'fil-PH';
           }
         }
+        if (!ok && (normalized == 'fil-PH' || normalized == 'tl-PH')) {
+          final tlAvail = await _tts.isLanguageAvailable('tl-PH');
+          if (tlAvail == true || tlAvail == 1) {
+            ok = true;
+            searchLang = 'tl-PH';
+          }
+        }
         _langAvailable[normalized] = ok;
         avail = ok;
         if (avail && _selectedVoices[normalized] == null) {
@@ -680,14 +712,25 @@ class SpeechService {
       return true;
     }
 
-    final targetLocale =
-        (normalized == 'ceb-PH' &&
-            voice?['locale']?.toLowerCase().contains('fil') == true)
-        ? 'fil-PH'
-        : normalized;
+    final String targetLocale;
+    if (normalized == 'ceb-PH' &&
+        voice?['locale']?.toLowerCase().contains('fil') == true) {
+      targetLocale = 'fil-PH';
+    } else if (normalized == 'fil-PH' || normalized == 'tl-PH') {
+      targetLocale = voice?['locale'] ?? normalized;
+    } else {
+      targetLocale = normalized;
+    }
     dynamic langRes;
     try {
       langRes = await _tts.setLanguage(targetLocale);
+      if (langRes != 1 && (normalized == 'fil-PH' || normalized == 'tl-PH')) {
+        final altLocale = targetLocale.startsWith('fil') ? 'tl-PH' : 'fil-PH';
+        final altRes = await _tts.setLanguage(altLocale);
+        if (altRes == 1) {
+          langRes = 1;
+        }
+      }
     } catch (e) {
       _lastPreparedLang = null;
       _lastPreparedVoiceName = null;

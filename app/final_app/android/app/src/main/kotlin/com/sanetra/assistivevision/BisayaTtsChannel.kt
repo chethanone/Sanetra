@@ -191,10 +191,10 @@ class BisayaTtsChannel(
                 }
                 val utteranceId = activeUtteranceSeq.incrementAndGet()
                 stopAudioTrackOnly()
-                if (clips.size == 1 && clips[0] == "confirm_bisaya") {
-                    // Route single confirm_bisaya through dedicated low-latency selector path
+                if (clips.size == 1 && clips[0].startsWith("confirm_")) {
+                    // Route single selector confirmation clips through dedicated low-latency selector path
                     selectorExecutor.execute {
-                        playSelectorConfirmation(utteranceId, "confirm_bisaya", reqStartNs)
+                        playSelectorConfirmation(utteranceId, clips[0], reqStartNs)
                     }
                 } else {
                     audioExecutor.execute {
@@ -235,6 +235,7 @@ class BisayaTtsChannel(
         val norm = text.trim().lowercase()
         return when {
             norm == "bisaya" || norm == "bisaya." -> listOf("confirm_bisaya")
+            norm == "tagalog" || norm == "tagalog." -> listOf("confirm_tagalog")
             norm == "english" || norm == "english." -> listOf("confirm_en")
             norm == "ಕನ್ನಡ" || norm == "ಕನ್ನಡ." -> listOf("confirm_kn")
             norm == "हिन्दी" || norm == "हिन्दी." -> listOf("confirm_hi")
@@ -269,7 +270,7 @@ class BisayaTtsChannel(
     private fun ensureSelectorClipsPreloaded(): Int {
         val loader = FlutterInjector.instance().flutterLoader()
         val assetDirKey = loader.getLookupKeyForAsset(ASSET_DIR).trimEnd('/')
-        val selectorClips = listOf("confirm_bisaya", "confirm_en", "confirm_kn", "confirm_hi")
+        val selectorClips = listOf("confirm_bisaya", "confirm_tagalog", "confirm_en", "confirm_kn", "confirm_hi")
         for (clipId in selectorClips) {
             if (!clipCache.containsKey(clipId)) {
                 try {

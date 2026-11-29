@@ -31,9 +31,21 @@ class _FakeFlutterTts extends FlutterTts {
 
   @override
   Future<dynamic> get getVoices async => [
-    {'name': 'en-in-x-enc-local', 'locale': 'en-IN', 'network_required': 'false'},
-    {'name': 'kn-in-x-knd-local', 'locale': 'kn-IN', 'network_required': 'false'},
-    {'name': 'hi-in-x-hia-local', 'locale': 'hi-IN', 'network_required': 'false'},
+    {
+      'name': 'en-in-x-enc-local',
+      'locale': 'en-IN',
+      'network_required': 'false',
+    },
+    {
+      'name': 'kn-in-x-knd-local',
+      'locale': 'kn-IN',
+      'network_required': 'false',
+    },
+    {
+      'name': 'hi-in-x-hia-local',
+      'locale': 'hi-IN',
+      'network_required': 'false',
+    },
   ];
 
   @override
@@ -85,13 +97,10 @@ CurrencyDetection _det(
 }
 
 CurrencySafetyAssessment _assess(List<(String, int)> items) =>
-    CurrencySafetyEvaluator.evaluate(
-      [
-        for (int i = 0; i < items.length; i++)
-          _det(items[i].$1, items[i].$2, slot: i),
-      ],
-      candidateMode: true,
-    );
+    CurrencySafetyEvaluator.evaluate([
+      for (int i = 0; i < items.length; i++)
+        _det(items[i].$1, items[i].$2, slot: i),
+    ], candidateMode: true);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -104,17 +113,29 @@ void main() {
       expect(BisayaNumberNormalizer.numberToCebuanoWords(5), 'lima');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(10), 'napulo');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(20), 'kawhaan');
-      expect(BisayaNumberNormalizer.numberToCebuanoWords(27), 'kawhaan ug pito');
+      expect(
+        BisayaNumberNormalizer.numberToCebuanoWords(27),
+        'kawhaan ug pito',
+      );
       expect(BisayaNumberNormalizer.numberToCebuanoWords(50), 'kalim-an');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(100), 'usa ka gatos');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(200), 'duha ka gatos');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(400), 'upat ka gatos');
       expect(BisayaNumberNormalizer.numberToCebuanoWords(500), 'lima ka gatos');
-      expect(BisayaNumberNormalizer.numberToCebuanoWords(620), 'unom ka gatos ug kawhaan');
-      expect(BisayaNumberNormalizer.numberToCebuanoWords(1005), 'usa ka libo ug lima');
+      expect(
+        BisayaNumberNormalizer.numberToCebuanoWords(620),
+        'unom ka gatos ug kawhaan',
+      );
+      expect(
+        BisayaNumberNormalizer.numberToCebuanoWords(1005),
+        'usa ka libo ug lima',
+      );
 
       // Ensure 200 never becomes 2000 ("duha ka libo")
-      expect(BisayaNumberNormalizer.numberToCebuanoWords(200).contains('libo'), isFalse);
+      expect(
+        BisayaNumberNormalizer.numberToCebuanoWords(200).contains('libo'),
+        isFalse,
+      );
     });
 
     test('Formats all currency safety states and mixed totals cleanly', () {
@@ -132,7 +153,10 @@ void main() {
 
       final single5Coin = _assess([('PHP_COIN_5_PISO', 5)]);
       expect(
-        CurrencySpeechFormatter.formatAssessment(single5Coin, language: 'ceb-PH'),
+        CurrencySpeechFormatter.formatAssessment(
+          single5Coin,
+          language: 'ceb-PH',
+        ),
         'Usa ka lima ka piso nga sensilyo.',
       );
 
@@ -155,13 +179,14 @@ void main() {
       expect(spoken27, contains('Kinatibuk-an, kawhaan ug pito ka piso.'));
       expect(RegExp(r'\d').hasMatch(spoken27), isFalse);
 
-      final tentative = CurrencySafetyEvaluator.evaluate(
-        [_det('PHP_PAPER_50', 50, conf: 0.36)],
-        candidateMode: true,
-      );
+      final tentative = CurrencySafetyEvaluator.evaluate([
+        _det('PHP_PAPER_50', 50, conf: 0.36),
+      ], candidateMode: true);
       expect(
         CurrencySpeechFormatter.formatAssessment(tentative, language: 'ceb-PH'),
-        contains('Posibleng usa ka kalim-an ka piso nga papel, apan dili pa kumpirmado.'),
+        contains(
+          'Posibleng usa ka kalim-an ka piso nga papel, apan dili pa kumpirmado.',
+        ),
       );
 
       // Invalid and unrecognised safety mechanisms
@@ -181,7 +206,10 @@ void main() {
         bannerSubtitle: 'Invalid currency',
       );
       expect(
-        CurrencySpeechFormatter.formatAssessment(invalidAssess, language: 'ceb-PH'),
+        CurrencySpeechFormatter.formatAssessment(
+          invalidAssess,
+          language: 'ceb-PH',
+        ),
         'Dili balido',
       );
 
@@ -201,63 +229,83 @@ void main() {
         bannerSubtitle: 'Unrecognised note',
       );
       expect(
-        CurrencySpeechFormatter.formatAssessment(unrecogAssess, language: 'ceb-PH'),
+        CurrencySpeechFormatter.formatAssessment(
+          unrecogAssess,
+          language: 'ceb-PH',
+        ),
         'Wala mailhi nga kwarta. Palihug hupti og tarong ug sulayi pag-usab.',
       );
     });
   });
 
   group('CurrencyLanguageController with Bisaya & Country Flipping', () {
-    test('Supports India 3 languages and Philippines Bisaya with card flip', () {
-      expect(
-        kCurrencyLanguages.map((l) => l.code).toList(),
-        ['en-IN', 'kn-IN', 'hi-IN', 'ceb-PH', 'fil-PH', 'en-US'],
-      );
-      expect(kCurrencyLanguages.any((l) => l.label == 'Bisaya'), isTrue);
-      expect(kCurrencyLanguages.any((l) => l.label == 'Tagalog'), isTrue);
+    test(
+      'Supports India 3 languages and Philippines Bisaya with card flip',
+      () {
+        expect(kCurrencyLanguages.map((l) => l.code).toList(), [
+          'en-IN',
+          'kn-IN',
+          'hi-IN',
+          'ceb-PH',
+          'fil-PH',
+          'en-US',
+        ]);
+        expect(kCurrencyLanguages.any((l) => l.label == 'Bisaya'), isTrue);
+        expect(kCurrencyLanguages.any((l) => l.label == 'Tagalog'), isTrue);
 
-      String? persistedLang;
-      String? persistedCountry;
-      final ctrl = CurrencyLanguageController(
-        initialLanguage: 'en-IN',
-        onPreferenceChanged: (code) => persistedLang = code,
-        onCountryPreferenceChanged: (code) => persistedCountry = code,
-      );
+        String? persistedLang;
+        String? persistedCountry;
+        final ctrl = CurrencyLanguageController(
+          initialLanguage: 'en-IN',
+          onPreferenceChanged: (code) => persistedLang = code,
+          onCountryPreferenceChanged: (code) => persistedCountry = code,
+        );
 
-      // 1. In India (default): exactly 3 languages in cyclical order
-      expect(ctrl.currentCountry.code, 'IN');
-      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['en-IN', 'kn-IN', 'hi-IN']);
-      expect(ctrl.navigateDown().code, 'kn-IN');
-      expect(ctrl.navigateDown().code, 'hi-IN');
-      expect(ctrl.navigateDown().code, 'en-IN'); // Wraps back to English within India!
-      expect(ctrl.navigateUp().code, 'hi-IN');
+        // 1. In India (default): exactly 3 languages in cyclical order
+        expect(ctrl.currentCountry.code, 'IN');
+        expect(ctrl.availableLanguages.map((l) => l.code).toList(), [
+          'en-IN',
+          'kn-IN',
+          'hi-IN',
+        ]);
+        expect(ctrl.navigateDown().code, 'kn-IN');
+        expect(ctrl.navigateDown().code, 'hi-IN');
+        expect(
+          ctrl.navigateDown().code,
+          'en-IN',
+        ); // Wraps back to English within India!
+        expect(ctrl.navigateUp().code, 'hi-IN');
 
-      // 2. Double-press/flip to Country Selection page
-      expect(ctrl.popupFace, PopupFace.language);
-      ctrl.flipCard();
-      expect(ctrl.popupFace, PopupFace.country);
+        // 2. Double-press/flip to Country Selection page
+        expect(ctrl.popupFace, PopupFace.language);
+        ctrl.flipCard();
+        expect(ctrl.popupFace, PopupFace.country);
 
-      // 3. Navigate countries using same Volume Up/Down
-      expect(ctrl.currentCountry.code, 'IN');
-      final nextCountry = ctrl.navigateCountryDown();
-      expect(nextCountry.code, 'PH');
-      expect(nextCountry.name, 'Philippines');
-      expect(persistedCountry, 'PH');
+        // 3. Navigate countries using same Volume Up/Down
+        expect(ctrl.currentCountry.code, 'IN');
+        final nextCountry = ctrl.navigateCountryDown();
+        expect(nextCountry.code, 'PH');
+        expect(nextCountry.name, 'Philippines');
+        expect(persistedCountry, 'PH');
 
-      // 4. Double-press/flip again to confirm Philippines and view its languages
-      ctrl.flipCard();
-      expect(ctrl.popupFace, PopupFace.language);
-      expect(ctrl.currentCountry.code, 'PH');
-      expect(ctrl.selectedCode, 'ceb-PH');
-      expect(persistedLang, 'ceb-PH');
-      expect(ctrl.availableLanguages.map((l) => l.code).toList(), ['ceb-PH', 'fil-PH']);
+        // 4. Double-press/flip again to confirm Philippines and view its languages
+        ctrl.flipCard();
+        expect(ctrl.popupFace, PopupFace.language);
+        expect(ctrl.currentCountry.code, 'PH');
+        expect(ctrl.selectedCode, 'ceb-PH');
+        expect(persistedLang, 'ceb-PH');
+        expect(ctrl.availableLanguages.map((l) => l.code).toList(), [
+          'ceb-PH',
+          'fil-PH',
+        ]);
 
-      // 5. Restoring with ceb-PH restores Philippines as the country
-      final restored = CurrencyLanguageController(initialLanguage: 'ceb-PH');
-      expect(restored.currentCountry.code, 'PH');
-      expect(restored.selectedCode, 'ceb-PH');
-      expect(restored.selectedOption.label, 'Bisaya');
-    });
+        // 5. Restoring with ceb-PH restores Philippines as the country
+        final restored = CurrencyLanguageController(initialLanguage: 'ceb-PH');
+        expect(restored.currentCountry.code, 'PH');
+        expect(restored.selectedCode, 'ceb-PH');
+        expect(restored.selectedOption.label, 'Bisaya');
+      },
+    );
   });
 
   group('SpeechService Bisaya lazy ONNX integration', () {
@@ -287,7 +335,10 @@ void main() {
       expect(initCalls, 0);
       expect(svc.languageAvailability.containsKey('ceb-PH'), isFalse);
 
-      await svc.speakText('Usa ka napulo ka rupee nga papel.', language: 'ceb-PH');
+      await svc.speakText(
+        'Usa ka napulo ka rupee nga papel.',
+        language: 'ceb-PH',
+      );
       expect(initCalls, 1);
       expect(speakCalls, 1);
       expect(fakeTts.spoken, isEmpty);
@@ -320,55 +371,73 @@ void main() {
         'conj_ug',
         'num_7',
       ]);
-      expect(
-        BisayaSpeechAssembler.clipsForAssessment(_assess([])),
-        ['prompt_empty'],
-      );
+      expect(BisayaSpeechAssembler.clipsForAssessment(_assess([])), [
+        'prompt_empty',
+      ]);
       final mixed = _assess([('INR_20', 20), ('COIN_5', 5), ('COIN_2', 2)]);
       final seq = BisayaSpeechAssembler.clipsForAssessment(mixed);
-      expect(seq, containsAllInOrder(['prefix_total', 'tens_20', 'conj_ug', 'num_7', 'unit_rupee']));
+      expect(
+        seq,
+        containsAllInOrder([
+          'prefix_total',
+          'tens_20',
+          'conj_ug',
+          'num_7',
+          'unit_rupee',
+        ]),
+      );
 
       // Multiple banknotes + correct total (₱500 + ₱100 + ₱100 = 700)
-      final multiNotes = _assess([('PHP_PAPER_500', 500), ('PHP_PAPER_100', 100), ('PHP_PAPER_100', 100)]);
+      final multiNotes = _assess([
+        ('PHP_PAPER_500', 500),
+        ('PHP_PAPER_100', 100),
+        ('PHP_PAPER_100', 100),
+      ]);
       expect(
-        CurrencySpeechFormatter.formatAssessment(multiNotes, language: 'ceb-PH'),
+        CurrencySpeechFormatter.formatAssessment(
+          multiNotes,
+          language: 'ceb-PH',
+        ),
         contains('Kinatibuk-an, pito ka gatos ka piso.'),
       );
       expect(
         BisayaSpeechAssembler.clipsForAssessment(multiNotes),
-        containsAllInOrder(['prefix_total', 'num_7', 'part_ka', 'unit_gatos', 'unit_rupee']),
+        containsAllInOrder([
+          'prefix_total',
+          'num_7',
+          'part_ka',
+          'unit_gatos',
+          'unit_rupee',
+        ]),
       );
 
       // Conflicting / uncertain detection
-      final conflict = CurrencySafetyEvaluator.evaluate(
-        [
-          CurrencyDetection(
-            classId: 0,
-            denomination: 'INR_50',
-            value: 50,
-            confidence: 0.92,
-            classMargin: 0.85,
-            x1: 10,
-            y1: 10,
-            x2: 100,
-            y2: 100,
-            type: 'banknote',
-          ),
-          CurrencyDetection(
-            classId: 1,
-            denomination: 'INR_100',
-            value: 100,
-            confidence: 0.92,
-            classMargin: 0.85,
-            x1: 35,
-            y1: 10,
-            x2: 125,
-            y2: 100,
-            type: 'banknote',
-          ),
-        ],
-        candidateMode: true,
-      );
+      final conflict = CurrencySafetyEvaluator.evaluate([
+        CurrencyDetection(
+          classId: 0,
+          denomination: 'INR_50',
+          value: 50,
+          confidence: 0.92,
+          classMargin: 0.85,
+          x1: 10,
+          y1: 10,
+          x2: 100,
+          y2: 100,
+          type: 'banknote',
+        ),
+        CurrencyDetection(
+          classId: 1,
+          denomination: 'INR_100',
+          value: 100,
+          confidence: 0.92,
+          classMargin: 0.85,
+          x1: 35,
+          y1: 10,
+          x2: 125,
+          y2: 100,
+          type: 'banknote',
+        ),
+      ], candidateMode: true);
       expect(
         BisayaSpeechAssembler.clipsForAssessment(conflict),
         anyOf(equals(['warn_conflict']), equals(['warn_overlap'])),
@@ -376,11 +445,26 @@ void main() {
     });
 
     test('AutoFlashlightPhrases and SpeechService use explicit flashlight clips, never confirm_bisaya', () async {
-      expect(AutoFlashlightPhrases.phraseFor(enabled: true, languageCode: 'ceb-PH'), 'Naka-on ang flashlight.');
-      expect(AutoFlashlightPhrases.phraseFor(enabled: false, languageCode: 'ceb-PH'), 'Naka-off ang flashlight.');
-      expect(AutoFlashlightPhrases.clipsFor(enabled: true, languageCode: 'ceb-PH'), ['flashlight_on']);
-      expect(AutoFlashlightPhrases.clipsFor(enabled: false, languageCode: 'ceb-PH'), ['flashlight_off']);
-      expect(AutoFlashlightPhrases.clipsFor(enabled: true, languageCode: 'en-IN'), isNull);
+      expect(
+        AutoFlashlightPhrases.phraseFor(enabled: true, languageCode: 'ceb-PH'),
+        'Naka-on ang flashlight.',
+      );
+      expect(
+        AutoFlashlightPhrases.phraseFor(enabled: false, languageCode: 'ceb-PH'),
+        'Naka-off ang flashlight.',
+      );
+      expect(
+        AutoFlashlightPhrases.clipsFor(enabled: true, languageCode: 'ceb-PH'),
+        ['flashlight_on'],
+      );
+      expect(
+        AutoFlashlightPhrases.clipsFor(enabled: false, languageCode: 'ceb-PH'),
+        ['flashlight_off'],
+      );
+      expect(
+        AutoFlashlightPhrases.clipsFor(enabled: true, languageCode: 'en-IN'),
+        isNull,
+      );
 
       final fakeTts = _FakeFlutterTts();
       final spokenBisaya = <String>[];
