@@ -237,6 +237,16 @@ class CurrencyPlatformChannel(
                             )
                         }
                         Log.i("SanetraCurrency", "Activated Philippine currency profile: Banknote + Coin models")
+                    } else if (isUsa) {
+                        val usaProfileValid =
+                            coinModelArg.endsWith("usa_coin_yolov8n.onnx") &&
+                            banknoteModelArg.endsWith("usa_banknote_yolov8n.onnx")
+                        if (!usaProfileValid) {
+                            throw IllegalStateException(
+                                "Sanetra USA currency profile mismatch. Models: coin=$coinModelArg, note=$banknoteModelArg"
+                            )
+                        }
+                        Log.i("SanetraCurrency", "Activated USA currency profile: Banknote + Coin models")
                     } else {
                         val finalProfileValid =
                             enableCandidateMode &&
@@ -868,6 +878,13 @@ class CurrencyPlatformChannel(
         "PHP_COIN_10_PISO" -> 102
         "PHP_COIN_20_PISO" -> 103
         "PHP_COIN_025_SENTIMO" -> 104
+        // USA Coins
+        "USD_COIN_1_CENT" -> 300
+        "USD_COIN_5_CENT" -> 301
+        "USD_COIN_10_CENT" -> 302
+        "USD_COIN_25_CENT" -> 303
+        "USD_COIN_50_CENT" -> 304
+        "USD_COIN_1_DOLLAR" -> 305
         "INVALID" -> -1
         "UNRECOGNISED" -> -2
         else -> 6
@@ -891,6 +908,14 @@ class CurrencyPlatformChannel(
         "PHP_POLYMER_100" -> 207
         "PHP_POLYMER_500" -> 208
         "PHP_POLYMER_1000" -> 209
+        // USA Banknotes
+        "USD_1" -> 400
+        "USD_2" -> 401
+        "USD_5" -> 402
+        "USD_10" -> 403
+        "USD_20" -> 404
+        "USD_50" -> 405
+        "USD_100" -> 406
         "INVALID" -> -1
         "UNRECOGNISED" -> -2
         else -> 0
@@ -907,6 +932,13 @@ class CurrencyPlatformChannel(
         "PHP_COIN_10_PISO" -> 10
         "PHP_COIN_20_PISO" -> 20
         "PHP_COIN_025_SENTIMO" -> 0
+        // USA Coins (integer dollar value; dollar coin is 1, cents are 0 for integer totals)
+        "USD_COIN_1_CENT" -> 0
+        "USD_COIN_5_CENT" -> 0
+        "USD_COIN_10_CENT" -> 0
+        "USD_COIN_25_CENT" -> 0
+        "USD_COIN_50_CENT" -> 0
+        "USD_COIN_1_DOLLAR" -> 1
         else -> 0
     }
 
@@ -924,6 +956,14 @@ class CurrencyPlatformChannel(
         "PHP_PAPER_200" -> 200
         "PHP_PAPER_500", "PHP_POLYMER_500" -> 500
         "PHP_PAPER_1000", "PHP_POLYMER_1000" -> 1000
+        // USA Banknotes
+        "USD_1" -> 1
+        "USD_2" -> 2
+        "USD_5" -> 5
+        "USD_10" -> 10
+        "USD_20" -> 20
+        "USD_50" -> 50
+        "USD_100" -> 100
         else -> 0
     }
 }

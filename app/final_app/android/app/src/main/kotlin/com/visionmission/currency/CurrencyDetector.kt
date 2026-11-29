@@ -541,8 +541,8 @@ class CurrencyDetector(
                     val rawCoinOutput = coinResults[0].value as Array<Array<FloatArray>>
                     val cDets = decodeAndNmsCandidate(
                         rawOutput = rawCoinOutput[0],
-                        numClasses = COIN_CLASSES.size,
-                        classNames = COIN_CLASSES,
+                        numClasses = activeCoinClasses.size,
+                        classNames = activeCoinClasses,
                         prep = prep,
                         confThreshold = 0.28f,
                         iouThreshold = 0.35f
@@ -641,13 +641,14 @@ class CurrencyDetector(
             // Reject extreme non-banknote aspect ratios (allow 0.45 to 4.5 for angled/cross notes)
             if (aspectRatio > 4.5f) return@filter false
 
-            // Philippine and USA currency anti-background filter: Reject tiny background objects,
-            // non-banknote square-ish shapes (books, screens, plates), and flat featureless surfaces.
+            // Philippine and USA currency anti-background filter: Reject tiny background noise,
+            // non-banknote square-ish shapes (books, screens, plates), and flat featureless surfaces,
+            // while preserving genuine handheld, angled, or softly lit notes.
             if (countryCode == "PH" || countryCode == "US") {
-                if (noteAreaFrac < 0.012f && note.confidence < 0.75f) return@filter false
-                if ((aspectRatio < 1.25f || aspectRatio > 3.60f) && note.confidence < 0.85f) return@filter false
+                if (noteAreaFrac < 0.005f && note.confidence < 0.55f) return@filter false
+                if ((aspectRatio < 1.06f || aspectRatio > 4.20f) && note.confidence < 0.65f) return@filter false
                 val textureStdDev = analyzeBanknoteTextureStdDev(prep.orientedBitmap, note.box)
-                if (textureStdDev < 7.5f && note.confidence < 0.75f) return@filter false
+                if (textureStdDev < 3.0f && note.confidence < 0.55f) return@filter false
             }
 
             // Cross-model suppression: If note overlaps with a detected coin and is relatively small (< 25% of frame)
@@ -1075,7 +1076,7 @@ class CurrencyDetector(
                 val cDiag = Math.sqrt((encW * encW + encH * encH).toDouble()).toFloat()
                 val normCenterDist = if (cDiag > 0f) Math.sqrt(d2.toDouble()).toFloat() / cDiag else 0f
 
-                val isCoin = numClasses == COIN_CLASSES.size
+                val isCoin = numClasses == activeCoinClasses.size
                 val shouldSuppress = if (isCoin) {
                     normCenterDist < 0.25f && (iou > 0.50f || iomin > 0.75f)
                 } else {
@@ -1513,12 +1514,12 @@ class CurrencyDetector(
             reasons.addAll(d.uncertaintyReasons)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_CONFLICT_CONF &&
                 (d.confidence - d.suppressedConflictConfidence < 0.15f)
-            val minConfReq = if (countryCode == "PH" || countryCode == "US") 0.58f else CANDIDATE_CONFIRM_CONF
-            val minMarginReq = if (countryCode == "PH" || countryCode == "US") 0.20f else CANDIDATE_MIN_CLASS_MARGIN
+            val minConfReq = if (countryCode == "PH" || countryCode == "US") 0.48f else CANDIDATE_CONFIRM_CONF
+            val minMarginReq = if (countryCode == "PH" || countryCode == "US") 0.15f else CANDIDATE_MIN_CLASS_MARGIN
             val isLowConf = d.confidence < minConfReq
             val isLowMargin = d.classMargin < minMarginReq
             val hasSplitDisagreement = d.uncertaintyReasons.contains("HAND_OCCLUDED_SPLIT_DISAGREEMENT")
-            val hasExtremeAspect = aspectRatio < 1.25f || aspectRatio > 3.60f
+            val hasExtremeAspect = aspectRatio > 4.5f || ((aspectRatio < 1.06f || aspectRatio > 4.20f) && d.confidence < 0.65f)
 
             if (hasSuppressedConflict) reasons.add("CROSS_CLASS_CONFLICT")
             if (hasTrueOverlapConflict) reasons.add("OVERLAP_CONFLICT")
@@ -1832,11 +1833,14 @@ class CurrencyDetector(
                 (d.className == "INR_2_COIN" && d.suppressedConflictClassName == "INR_1_COIN")) &&
                 (d.confidence >= 0.45f && d.classMargin >= 0.12f)
             val isSuppressedPhpCoinConflict = d.className.startsWith("PHP_COIN_") &&
-                (d.confidence >= 0.50f && d.classMargin >= 0.15f)
+                (d.confidence >= 0.48f && d.classMargin >= 0.15f)
+            val isSuppressedUsdCoinConflict = d.className.startsWith("USD_COIN_") &&
+                (d.confidence >= 0.48f && d.classMargin >= 0.15f)
             val hasSuppressedConflict = d.suppressedConflictConfidence >= CANDIDATE_COIN_CONFLICT_CONF &&
                 !isSuppressed25Conflict &&
                 !isSuppressed12Conflict &&
                 !isSuppressedPhpCoinConflict &&
+                !isSuppressedUsdCoinConflict &&
                 (d.confidence - d.suppressedConflictConfidence < 0.15f)
             val enclosedByOversizedNote =
                 frameArea > 0f && maxEnclosingNoteAreaFrac >= CANDIDATE_SPURIOUS_WRAPPER_NOTE_MIN_AREA_FRAC

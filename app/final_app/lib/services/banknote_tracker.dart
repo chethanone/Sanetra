@@ -143,7 +143,8 @@ class TrackedBanknote {
 
     if (bestClass != classId && maxCount >= 3) {
       classId = bestClass;
-      if (det.denomination.startsWith('PHP_')) {
+      if (det.denomination.startsWith('PHP_') ||
+          det.denomination.startsWith('USD_')) {
         denomination = det.denomination;
         value = det.value;
       } else if (bestClass >= 0 &&
@@ -238,7 +239,8 @@ class TrackedBanknote {
                   det.classId == bestClass &&
                   _consecutiveAltCount >= 2))) {
         classId = bestClass;
-        if (det.denomination.startsWith('PHP_')) {
+        if (det.denomination.startsWith('PHP_') ||
+            det.denomination.startsWith('USD_')) {
           denomination = det.denomination;
           value = det.value;
         } else if (bestClass >= 0 &&
@@ -335,10 +337,11 @@ class TrackedBanknote {
           state = DetectionConfirmationState.tentative;
         }
       }
-      // Strict anti-flicker background gating for Philippine currency:
+      // Strict anti-flicker background gating for Philippine & US currency:
       // Momentary single-frame background hallucinations cannot confirm.
       // Must be visible for >= 2 consecutive frames unless confidence >= 0.80.
-      if (denomination.startsWith('PHP_') &&
+      if ((denomination.startsWith('PHP_') ||
+              denomination.startsWith('USD_')) &&
           framesVisible < 2 &&
           confidence < 0.80) {
         reasons.add('TEMPORAL_WARMUP');

@@ -276,10 +276,14 @@ class _CameraScreenState extends State<CameraScreen>
     );
 
     _setupHardwareKeyChannel();
-    unawaited(_loadCurrencyLanguagePreference());
     unawaited(_speechService.initialize());
     _initializeCamera();
-    _loadModels();
+    _loadCurrencyLanguagePreference().then((_) {
+      _loadModels();
+    }).catchError((e) {
+      debugPrint('[INIT] Error in preference loading: $e');
+      _loadModels();
+    });
     Future<void>.delayed(const Duration(seconds: 3), () {
       if (mounted) {
         unawaited(_checkForAppUpdate());
@@ -596,8 +600,11 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _loadModels() async {
     // 1. Currency Model
     try {
-      final targetCountry =
-          _currencyRegionController.region == CurrencyRegion.php ? 'PH' : 'IN';
+      final String targetCountry = switch (_currencyRegionController.region) {
+        CurrencyRegion.usd => 'US',
+        CurrencyRegion.php => 'PH',
+        CurrencyRegion.inr => 'IN',
+      };
       await _currencyModelService.loadModel(
         useCandidate: true,
         countryCode: targetCountry,

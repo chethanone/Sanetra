@@ -304,15 +304,48 @@ class CurrencyModelService {
       case 'PHP_COIN_10_PISO': return '₱10 Coin';
       case 'PHP_COIN_20_PISO': return '₱20 Coin';
       case 'PHP_COIN_025_SENTIMO': return '25¢ Coin';
+      // USA currency
+      case 'USD_1': return r'$1 Note';
+      case 'USD_2': return r'$2 Note';
+      case 'USD_5': return r'$5 Note';
+      case 'USD_10': return r'$10 Note';
+      case 'USD_20': return r'$20 Note';
+      case 'USD_50': return r'$50 Note';
+      case 'USD_100': return r'$100 Note';
+      case 'USD_COIN_1_CENT': return '1¢ Coin';
+      case 'USD_COIN_5_CENT': return '5¢ Coin';
+      case 'USD_COIN_10_CENT': return '10¢ Coin';
+      case 'USD_COIN_25_CENT': return '25¢ Coin';
+      case 'USD_COIN_50_CENT': return '50¢ Coin';
+      case 'USD_COIN_100_CENT':
+      case 'USD_COIN_1_DOLLAR': return r'$1 Coin';
       default:
         if (className.contains('COIN')) {
+          if (className.startsWith('USD_')) return '\$$value Coin';
           return className.startsWith('PHP_') ? '₱$value Coin' : '₹$value Coin';
         }
+        if (className.startsWith('USD_')) return '\$$value Note';
         return className.startsWith('PHP_') ? '₱$value Note' : '₹$value Note';
     }
   }
 
   static String formatItemSpokenName(String className, int value) {
+    if (className.startsWith('USD_')) {
+      if (className.startsWith('USD_COIN_')) {
+        switch (className) {
+          case 'USD_COIN_1_CENT': return '1 Cent Coin';
+          case 'USD_COIN_5_CENT': return '5 Cent Coin';
+          case 'USD_COIN_10_CENT': return '10 Cent Coin';
+          case 'USD_COIN_25_CENT': return '25 Cent Coin';
+          case 'USD_COIN_50_CENT': return '50 Cent Coin';
+          case 'USD_COIN_100_CENT':
+          case 'USD_COIN_1_DOLLAR': return '1 Dollar Coin';
+          default: return '$value Cent Coin';
+        }
+      } else {
+        return '$value Dollar Note';
+      }
+    }
     if (className.startsWith('PHP_')) {
       if (className.startsWith('PHP_COIN_')) {
         return '$value Peso Coin';

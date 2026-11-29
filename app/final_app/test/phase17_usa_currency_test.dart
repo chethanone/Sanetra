@@ -334,5 +334,34 @@ void main() {
       );
       expect(assessment.reasons.contains('BANKNOTE_EXTREME_ASPECT_RATIO'), isTrue);
     });
+
+    test('CurrencyModelService formats USD display and spoken names correctly', () {
+      expect(CurrencyModelService.formatItemDisplayName('USD_1', 1), r'$1 Note');
+      expect(CurrencyModelService.formatItemDisplayName('USD_20', 20), r'$20 Note');
+      expect(CurrencyModelService.formatItemDisplayName('USD_100', 100), r'$100 Note');
+      expect(CurrencyModelService.formatItemDisplayName('USD_COIN_25_CENT', 25), '25¢ Coin');
+      expect(CurrencyModelService.formatItemDisplayName('USD_COIN_1_DOLLAR', 100), r'$1 Coin');
+
+      expect(CurrencyModelService.formatItemSpokenName('USD_1', 1), '1 Dollar Note');
+      expect(CurrencyModelService.formatItemSpokenName('USD_20', 20), '20 Dollar Note');
+      expect(CurrencyModelService.formatItemSpokenName('USD_COIN_25_CENT', 25), '25 Cent Coin');
+      expect(CurrencyModelService.formatItemSpokenName('USD_COIN_1_DOLLAR', 100), '1 Dollar Coin');
+    });
+
+    test('BanknoteTracker tracks USD banknote without converting to INR', () {
+      final tracker = BanknoteTracker(candidateMode: true);
+      final d1 = _detUsd('USD_50', 50, conf: 0.90, margin: 0.80);
+      final tracks1 = tracker.update([d1]);
+      expect(tracks1.length, 1);
+      expect(tracks1.first.denomination, 'USD_50');
+      expect(tracks1.first.value, 50);
+
+      // Frame 2
+      final tracks2 = tracker.update([d1]);
+      expect(tracks2.length, 1);
+      expect(tracks2.first.denomination, 'USD_50');
+      expect(tracks2.first.value, 50);
+      expect(tracks2.first.isConfirmed, isTrue);
+    });
   });
 }

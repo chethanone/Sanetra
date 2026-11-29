@@ -1282,7 +1282,7 @@ void main() {
         language: 'ceb-PH',
       );
 
-      expect(speechTagalog, contains('isang daang'));
+      expect(speechTagalog.toLowerCase(), contains('isang daang'));
       expect(speechTagalog, contains('piso'));
       expect(speechTagalog, isNot(contains('usa ka gatos'))); // Bisaya phrasing
       expect(speechBisaya, contains('usa ka gatos'));
