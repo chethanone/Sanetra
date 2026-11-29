@@ -412,7 +412,7 @@ void main() {
       expect(OcrSymbolNormalizer.expandForSpeech('Discount: 25%', 'en-IN'), contains('25 percent'));
       expect(OcrSymbolNormalizer.expandForSpeech('Temp: 37°C', 'en-IN'), contains('37 degrees Celsius'));
       expect(OcrSymbolNormalizer.expandForSpeech('Batch № 402', 'en-IN'), contains('Number 402'));
-      expect(OcrSymbolNormalizer.expandForSpeech('Item ℞ 10mg', 'en-IN'), contains('Prescription 10mg'));
+      expect(OcrSymbolNormalizer.expandForSpeech('Item ℞ 10mg', 'en-IN'), contains('Prescription 10 milligrams'));
       expect(OcrSymbolNormalizer.expandForSpeech('Status: ✓', 'en-IN'), contains('Checked'));
     });
 
