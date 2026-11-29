@@ -602,6 +602,7 @@ class OcrPostprocessing {
     List<OcrLineResult> items, {
     int imageWidth = 0,
     int imageHeight = 0,
+    String? preferredLanguage,
   }) {
     if (items.isEmpty) {
       return (lines: const [], sceneSummary: '');
@@ -673,8 +674,8 @@ class OcrPostprocessing {
     }
 
     for (final row in sectionRows) {
-      for (final sec in row) {
-        final secLines = _sortSingleSectionLines(sec.lines);
+      final processedSections = _processRowSections(row, effW);
+      for (final secLines in processedSections) {
         for (final line in secLines) {
           ordered.add(line.copyWith(columnIndex: sectionCounter));
         }
@@ -707,9 +708,113 @@ class OcrPostprocessing {
       effH,
       columnCount: maxSecInRow,
       hasProminentHeading: hasProminentHeading,
+      preferredLanguage: preferredLanguage,
     );
 
     return (lines: finalLines, sceneSummary: summary);
+  }
+
+  /// Process sections within a horizontal row:
+  /// - If adjacent sections form an aligned table or key-value grid (e.g. labels on left, values on right),
+  ///   they are merged so lines are read row-by-row left-to-right.
+  /// - Otherwise (independent story columns, cards, separate text boxes), they are read section-by-section.
+  static List<List<OcrLineResult>> _processRowSections(
+    List<_LayoutSection> row,
+    int effW,
+  ) {
+    if (row.isEmpty) return const [];
+    if (row.length == 1) {
+      return [_sortSingleSectionLines(row.first.lines)];
+    }
+
+    final result = <List<OcrLineResult>>[];
+    int i = 0;
+    while (i < row.length) {
+      final currentSecLines = List<_OrientedLine>.from(row[i].lines);
+      int j = i + 1;
+
+      while (j < row.length) {
+        final secA = _LayoutSection(currentSecLines);
+        final secB = row[j];
+
+        if (_areSectionsTabularPair(secA, secB, effW)) {
+          currentSecLines.addAll(secB.lines);
+          j++;
+        } else {
+          break;
+        }
+      }
+
+      result.add(_sortSingleSectionLines(currentSecLines));
+      i = j;
+    }
+
+    return result;
+  }
+
+  /// Determines if two horizontally adjacent sections represent a tabular or key-value layout.
+  static bool _areSectionsTabularPair(
+    _LayoutSection a,
+    _LayoutSection b,
+    int effW,
+  ) {
+    if (a.uMin > b.uMin) return false;
+
+    final minLineCount = math.min(a.lines.length, b.lines.length);
+    if (minLineCount == 0) return false;
+
+    // Count horizontal line alignment between lines of A and lines of B
+    int alignedCount = 0;
+    for (final lineA in a.lines) {
+      for (final lineB in b.lines) {
+        final double band = math.max(10.0, math.min(lineA.height, lineB.height) * 0.70);
+        if ((lineA.vCenter - lineB.vCenter).abs() < band) {
+          alignedCount++;
+          break;
+        }
+      }
+    }
+
+    final double alignRatio = alignedCount / minLineCount;
+
+    // Check key-value indicators
+    final bool aHasKeyValueMarkers = a.lines.any((l) {
+      final t = l.raw.text.trim();
+      return t.endsWith(':') ||
+          t.endsWith('-') ||
+          t.endsWith('=') ||
+          RegExp(
+            r'\b(?:Name|Date|Exp|Mfg|Batch|MRP|Total|Tax|Subtotal|Price|Qty|Tel|Phone|Item|No|Amount|Bill|Rate|Code|Model|Size|Weight|Dosage|Serving|Calories|Fat|Sodium|Protein|Carb)\b[:\-]?\s*$',
+            caseSensitive: false,
+          ).hasMatch(t);
+    });
+
+    final bool bHasValues = b.lines.any((l) {
+      final t = l.raw.text.trim();
+      return RegExp(r'[\$₹₱€£¥\d]').hasMatch(t);
+    });
+
+    final bool bHasCurrency = b.lines.any((l) {
+      final t = l.raw.text.trim();
+      return RegExp(r'[\$₹₱€£¥]').hasMatch(t);
+    });
+
+    // Label on left has key-value punctuation or keywords, and right has values/digits
+    if (alignedCount >= 1 && (aHasKeyValueMarkers && bHasValues)) {
+      return true;
+    }
+
+    // Both lines align with clear key-value marker
+    if (alignedCount >= 2 && aHasKeyValueMarkers) {
+      return true;
+    }
+
+    // Menu / receipt price list: right side has currency and left side is narrow items
+    if (alignedCount >= 1 && bHasCurrency && a.width < effW * 0.40) {
+      return true;
+    }
+
+    return false;
   }
 
   static double _detectDominantAngle(List<OcrLineResult> items) {
@@ -1054,6 +1159,7 @@ class OcrPostprocessing {
     int imgH, {
     required int columnCount,
     required bool hasProminentHeading,
+    String? preferredLanguage,
   }) {
     if (lines.isEmpty) return '';
     double sumX = 0.0;
@@ -1071,29 +1177,130 @@ class OcrPostprocessing {
     final cx = (sumX / lines.length) / math.max(1, imgW);
     final cy = (sumY / lines.length) / math.max(1, imgH);
 
+    final lang = preferredLanguage ?? 'en-IN';
     final parts = <String>[];
-    if (columnCount >= 2) {
-      parts.add('$columnCount-column layout detected.');
-    } else if (hasProminentHeading) {
-      parts.add('Signboard heading first.');
-    } else if (hasCurved) {
-      parts.add('Curved label text.');
-    }
 
-    if (cx < 0.30) {
-      parts.add('Text is on the left.');
-    } else if (cx > 0.70) {
-      parts.add('Text is on the right.');
-    } else if (cy < 0.28) {
-      parts.add('Text is near the top.');
-    } else if (cy > 0.72) {
-      parts.add('Text is near the bottom.');
+    if (lang == 'kn-IN') {
+      if (columnCount >= 2) {
+        parts.add('$columnCount-ಕಾಲಮ್ ವಿನ್ಯಾಸ.');
+      } else if (hasProminentHeading) {
+        parts.add('ಶೀರ್ಷಿಕೆ ಮೊದಲು.');
+      } else if (hasCurved) {
+        parts.add('ವಕ್ರ ಲೇಬಲ್ ಪಠ್ಯ.');
+      }
+
+      if (cx < 0.30) {
+        parts.add('ಪಠ್ಯ ಎಡಭಾಗದಲ್ಲಿದೆ.');
+      } else if (cx > 0.70) {
+        parts.add('ಪಠ್ಯ ಬಲಭಾಗದಲ್ಲಿದೆ.');
+      } else if (cy < 0.28) {
+        parts.add('ಪಠ್ಯ ಮೇಲ್ಭಾಗದಲ್ಲಿದೆ.');
+      } else if (cy > 0.72) {
+        parts.add('ಪಠ್ಯ ಕೆಳಭಾಗದಲ್ಲಿದೆ.');
+      } else {
+        parts.add('ಪಠ್ಯ ಮಧ್ಯದಲ್ಲಿದೆ.');
+      }
+
+      if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
+        parts.add('ಸ್ವಲ್ಪ ಹಿಂದಕ್ಕೆ ಸರಿಸಿ.');
+      }
+    } else if (lang == 'hi-IN') {
+      if (columnCount >= 2) {
+        parts.add('$columnCount-कॉलम लेआउट मिला।');
+      } else if (hasProminentHeading) {
+        parts.add('साइनबोर्ड शीर्षक पहले।');
+      } else if (hasCurved) {
+        parts.add('घुमावदार लेबल पाठ।');
+      }
+
+      if (cx < 0.30) {
+        parts.add('पाठ बाईं ओर है।');
+      } else if (cx > 0.70) {
+        parts.add('पाठ दाईं ओर है।');
+      } else if (cy < 0.28) {
+        parts.add('पाठ ऊपर की ओर है।');
+      } else if (cy > 0.72) {
+        parts.add('पाठ नीचे की ओर है।');
+      } else {
+        parts.add('पाठ केंद्र में है।');
+      }
+
+      if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
+        parts.add('थोड़ा पीछे हटें।');
+      }
+    } else if (lang == 'fil-PH' || lang == 'tl-PH') {
+      if (columnCount >= 2) {
+        parts.add('$columnCount-column na layout.');
+      } else if (hasProminentHeading) {
+        parts.add('Pamagat muna.');
+      } else if (hasCurved) {
+        parts.add('Kurbadong teksto ng label.');
+      }
+
+      if (cx < 0.30) {
+        parts.add('Nasa kaliwa ang teksto.');
+      } else if (cx > 0.70) {
+        parts.add('Nasa kanan ang teksto.');
+      } else if (cy < 0.28) {
+        parts.add('Nasa itaas ang teksto.');
+      } else if (cy > 0.72) {
+        parts.add('Nasa ibaba ang teksto.');
+      } else {
+        parts.add('Nasa gitna ang teksto.');
+      }
+
+      if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
+        parts.add('Umatras nang kaunti.');
+      }
+    } else if (lang == 'ceb-PH') {
+      if (columnCount >= 2) {
+        parts.add('$columnCount ka column nga layout.');
+      } else if (hasProminentHeading) {
+        parts.add('Ulohan una.');
+      } else if (hasCurved) {
+        parts.add('Kurbado nga teksto sa label.');
+      }
+
+      if (cx < 0.30) {
+        parts.add('Nasa wala ang teksto.');
+      } else if (cx > 0.70) {
+        parts.add('Nasa tuo ang teksto.');
+      } else if (cy < 0.28) {
+        parts.add('Nasa ibabaw ang teksto.');
+      } else if (cy > 0.72) {
+        parts.add('Nasa ubos ang teksto.');
+      } else {
+        parts.add('Nasa tunga ang teksto.');
+      }
+
+      if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
+        parts.add('Usa ka lakang paluyo.');
+      }
     } else {
-      parts.add('Text centered.');
-    }
+      // Default / English
+      if (columnCount >= 2) {
+        parts.add('$columnCount-column layout detected.');
+      } else if (hasProminentHeading) {
+        parts.add('Signboard heading first.');
+      } else if (hasCurved) {
+        parts.add('Curved label text.');
+      }
 
-    if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
-      parts.add('Move back slightly if edges are cut off.');
+      if (cx < 0.30) {
+        parts.add('Text is on the left.');
+      } else if (cx > 0.70) {
+        parts.add('Text is on the right.');
+      } else if (cy < 0.28) {
+        parts.add('Text is near the top.');
+      } else if (cy > 0.72) {
+        parts.add('Text is near the bottom.');
+      } else {
+        parts.add('Text centered.');
+      }
+
+      if (minX <= imgW * 0.02 || maxX >= imgW * 0.98) {
+        parts.add('Move back slightly if edges are cut off.');
+      }
     }
     return parts.join(' ');
   }

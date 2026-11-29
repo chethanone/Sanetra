@@ -210,6 +210,15 @@ class OcrRecognitionService {
     );
   }
 
+  /// Resolve appropriate language identifier for Latin-script text
+  /// based on user preferred language (e.g. Tagalog, Bisaya, US English, or Indian English).
+  static String _resolveLatinLanguage(String? prefLang) {
+    if (prefLang == 'fil-PH' || prefLang == 'tl-PH') return 'fil-PH';
+    if (prefLang == 'ceb-PH') return 'ceb-PH';
+    if (prefLang == 'en-US') return 'en-US';
+    return 'en-IN';
+  }
+
   /// Compute per-column ink presence on a cropped line image using border-estimated background luma.
   @visibleForTesting
   static List<bool> computeInkColumns(img.Image crop) {
@@ -583,6 +592,43 @@ class OcrRecognitionService {
         }
       }
 
+      // Check 90 and 270 deg rotations if confidence remains low and aspect ratio is modest (< 2.2)
+      final double bestScoreSoFar = scoreCandidate(single);
+      if (bestScoreSoFar < 0.75 && (rawCrop.width / math.max(1, rawCrop.height)) < 2.2) {
+        final crop90 = img.copyRotate(rawCrop, angle: 90);
+        final ink90 = computeInkColumns(crop90);
+        final res90 = await _recognizeCropTensor(
+          crop: crop90,
+          inkCols: ink90,
+          preferredLanguage: preferredLanguage,
+          allowUncoveredGapFastPath: false,
+        );
+        final s90 = scoreCandidate(res90);
+        if (res90 != null && s90 > bestScoreSoFar + 0.06) {
+          crop = crop90;
+          inkCols = ink90;
+          single = res90;
+          orientationDegrees = 90;
+        }
+
+        final double currentBest = scoreCandidate(single);
+        final crop270 = img.copyRotate(rawCrop, angle: 270);
+        final ink270 = computeInkColumns(crop270);
+        final res270 = await _recognizeCropTensor(
+          crop: crop270,
+          inkCols: ink270,
+          preferredLanguage: preferredLanguage,
+          allowUncoveredGapFastPath: false,
+        );
+        final s270 = scoreCandidate(res270);
+        if (res270 != null && s270 > currentBest + 0.06) {
+          crop = crop270;
+          inkCols = ink270;
+          single = res270;
+          orientationDegrees = 270;
+        }
+      }
+
       // For curved text: also check horizontally flipped unwrapping in case curve was traced in reverse
       if (polygon.isCurved && (single == null || single.best.confidence < 0.78)) {
         final cropFlipped = img.copyFlip(rawCrop, direction: img.FlipDirection.horizontal);
@@ -608,18 +654,27 @@ class OcrRecognitionService {
           (single?.resKa != null &&
               ((single!.resKa!.nativeCharCount >= 1) ||
                   single!.resKa!.confidence >= 0.40));
+      final bool isHindiContext = preferredLanguage == 'hi-IN' ||
+          (single?.resHi != null &&
+              ((single!.resHi!.nativeCharCount >= 1) ||
+                  single!.resHi!.confidence >= 0.40));
 
       final bool needsHandwritingRescue = single == null ||
-          single.best.confidence < 0.78 ||
+          single.best.confidence < 0.84 ||
           single.selectedText.trim().length <= 2 ||
           (isKannadaContext &&
-              (single.resKa == null || single.resKa!.confidence < 0.82));
+              (single.resKa == null || single.resKa!.confidence < 0.88)) ||
+          (isHindiContext &&
+              (single.resHi == null || single.resHi!.confidence < 0.88));
 
       if (needsHandwritingRescue) {
         final img.Image transformedCrop;
         if (isKannadaContext) {
           // Use specialized Kannada local adaptive enhancement, NO destructive shear on circular loops!
           transformedCrop = OcrPreprocessing.enhanceCropForKannadaHandwriting(crop);
+        } else if (isHindiContext) {
+          // Enhance contrast and sharpen without shear to preserve the horizontal Shirorekha headline
+          transformedCrop = OcrPreprocessing.enhanceCropForHandwriting(crop);
         } else {
           final enhanced = OcrPreprocessing.enhanceCropForHandwriting(crop);
           transformedCrop = OcrPreprocessing.deSlantCrop(enhanced);
@@ -676,10 +731,13 @@ class OcrRecognitionService {
             allowUncoveredGapFastPath: true,
           );
           if (subRes != null && subRes.selectedText.isNotEmpty) {
+            final segLang = (subRes.selectedLang == 'en-IN')
+                ? _resolveLatinLanguage(preferredLanguage)
+                : subRes.selectedLang;
             rawSegments.add(
               OcrTextSegment(
                 text: subRes.selectedText,
-                language: subRes.selectedLang,
+                language: segLang,
                 confidence: subRes.best.confidence.clamp(0.0, 1.0),
                 isLanguageUncertain: subRes.uncertain,
               ),
@@ -724,8 +782,12 @@ class OcrRecognitionService {
       }
     }
 
+    final resolvedLang = (single.selectedLang == 'en-IN')
+        ? _resolveLatinLanguage(preferredLanguage)
+        : single.selectedLang;
+
     debugPrint(
-      '[OCR-REC] Line #$lineIndex: selected=${single.selectedLang} '
+      '[OCR-REC] Line #$lineIndex: selected=$resolvedLang (raw=${single.selectedLang}) '
       'conf=${(single.best.confidence * 100).toStringAsFixed(1)}% '
       'uncertain=${single.uncertain} '
       '[en="${single.resEn?.text ?? ""}"(${((single.resEn?.confidence ?? 0) * 100).toStringAsFixed(0)}%), '
@@ -738,14 +800,14 @@ class OcrRecognitionService {
       confidence: single.best.confidence.clamp(0.0, 1.0),
       polygon: polygon,
       lineIndex: lineIndex,
-      language: single.selectedLang,
+      language: resolvedLang,
       isLanguageUncertain: single.uncertain,
       geometryType: polygon.geometryType,
       orientationDegrees: orientationDegrees,
       segments: [
         OcrTextSegment(
           text: single.selectedText,
-          language: single.selectedLang,
+          language: resolvedLang,
           confidence: single.best.confidence.clamp(0.0, 1.0),
           isLanguageUncertain: single.uncertain,
         ),

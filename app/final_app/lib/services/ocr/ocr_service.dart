@@ -138,6 +138,7 @@ class OcrService {
         recognizedLines,
         imageWidth: image.width,
         imageHeight: image.height,
+        preferredLanguage: preferredLanguage,
       );
       final orderedLines = analyzed.lines;
       orderSw.stop();

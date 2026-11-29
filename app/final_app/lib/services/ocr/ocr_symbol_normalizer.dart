@@ -301,8 +301,8 @@ class OcrSymbolNormalizer {
         (m) => '${m[1]} ವೋಲ್ಟ್',
       );
       s = s.replaceAllMapped(
-        RegExp(r'(\d+)\s*(?:A|amps|Amps)\b'),
-        (m) => '${m[1]} ಆಂಪಿಯರ್',
+        RegExp(r'(\d+)\s*(?:amps|Amps|ಆಂಪಿಯರ್)\b|(\d+)\s+A\b'),
+        (m) => '${m[1] ?? m[2]} ಆಂಪಿಯರ್',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+)\s*(?:Hz|hz)\b'),
@@ -405,8 +405,8 @@ class OcrSymbolNormalizer {
         (m) => '${m[1]} वोल्ट',
       );
       s = s.replaceAllMapped(
-        RegExp(r'(\d+)\s*(?:A|amps|Amps)\b'),
-        (m) => '${m[1]} एम्पीयर',
+        RegExp(r'(\d+)\s*(?:amps|Amps|एम्पीयर)\b|(\d+)\s+A\b'),
+        (m) => '${m[1] ?? m[2]} एम्पीयर',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+)\s*(?:Hz|hz)\b'),
@@ -465,7 +465,14 @@ class OcrSymbolNormalizer {
       // Speed
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:km\/h|kmph|KMPH)\b'),
-        (m) => '${m[1]} kilometers per hour',
+        (m) {
+          if (language == 'fil-PH' || language == 'tl-PH') {
+            return '${m[1]} kilometro bawat oras';
+          } else if (language == 'ceb-PH') {
+            return '${m[1]} kilometro matag oras';
+          }
+          return '${m[1]} kilometers per hour';
+        },
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:mph|MPH)\b'),
@@ -475,19 +482,27 @@ class OcrSymbolNormalizer {
       // Length / Distance
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:km|kms|KM)\b(?!\s*\/)'),
-        (m) => '${m[1]} kilometers',
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
+            ? '${m[1]} kilometro'
+            : '${m[1]} kilometers',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:mtr|mtrs)\b'),
-        (m) => '${m[1]} meters',
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
+            ? '${m[1]} metro'
+            : '${m[1]} meters',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:cm|CM)\b'),
-        (m) => '${m[1]} centimeters',
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
+            ? '${m[1]} sentimetro'
+            : '${m[1]} centimeters',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+(?:\.\d+)?)\s*(?:mm|MM)\b'),
-        (m) => '${m[1]} millimeters',
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
+            ? '${m[1]} milimetro'
+            : '${m[1]} millimeters',
       );
 
       // Time
@@ -495,17 +510,17 @@ class OcrSymbolNormalizer {
         RegExp(r'(\d+)\s*(?:min|mins)\b'),
         (m) => (language == 'fil-PH' || language == 'tl-PH')
             ? '${m[1]} minuto'
-            : '${m[1]} minutes',
+            : (language == 'ceb-PH' ? '${m[1]} minutos' : '${m[1]} minutes'),
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+)\s*(?:hr|hrs)\b'),
-        (m) => (language == 'fil-PH' || language == 'tl-PH')
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
             ? '${m[1]} oras'
             : '${m[1]} hours',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+)\s*(?:sec|secs)\b'),
-        (m) => (language == 'fil-PH' || language == 'tl-PH')
+        (m) => (language == 'fil-PH' || language == 'tl-PH' || language == 'ceb-PH')
             ? '${m[1]} segundo'
             : '${m[1]} seconds',
       );
@@ -516,8 +531,8 @@ class OcrSymbolNormalizer {
         (m) => '${m[1]} volts',
       );
       s = s.replaceAllMapped(
-        RegExp(r'(\d+)\s*(?:A|amps|Amps)\b'),
-        (m) => '${m[1]} amps',
+        RegExp(r'(\d+)\s*(?:amps|Amps)\b|(\d+)\s+A\b'),
+        (m) => '${m[1] ?? m[2]} amps',
       );
       s = s.replaceAllMapped(
         RegExp(r'(\d+)\s*(?:Hz|hz)\b'),
@@ -847,9 +862,9 @@ class OcrSymbolNormalizer {
       },
     );
 
-    // B. Explicit ZIP code labels: "ZIP: 90210", "Zip code 90210", "ZIP 90210-1234"
+    // B. Explicit ZIP code labels: "ZIP: 90210", "Zip code 90210", "ZIP 90210-1234", "ZIP 1000", "ZIP: 6000"
     s = s.replaceAllMapped(
-      RegExp(r'\bZip(?:\s*code)?\s*[:\-]?\s*(\d{5})(?:[\-](\d{4}))?\b', caseSensitive: false),
+      RegExp(r'\bZip(?:\s*code)?\s*[:\-]?\s*(\d{4,5})(?:[\-](\d{4}))?\b', caseSensitive: false),
       (m) {
         final z1 = m[1]!;
         final z2 = m[2];
@@ -1141,8 +1156,52 @@ class OcrSymbolNormalizer {
     return s;
   }
 
+  /// Normalizes packaging, expiration, manufacturing, and label terms across all 5 languages.
+  static String _normalizePackagingAndLabels(String text, String language) {
+    String s = text;
+
+    if (language == 'kn-IN') {
+      s = s.replaceAll(RegExp(r'\b(?:EXP|EXPIRY)(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'ಅಂತ್ಯ ದಿನಾಂಕ: ');
+      s = s.replaceAll(RegExp(r'\bMFG(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'ತಯಾರಿಕಾ ದಿನಾಂಕ: ');
+      s = s.replaceAll(RegExp(r'\bBATCH(?:\s*NO)?\s*[:\-]\s*', caseSensitive: false), 'ಬ್ಯಾಚ್ ಸಂಖ್ಯೆ: ');
+      s = s.replaceAll(RegExp(r'\bQTY\s*[:\-]\s*', caseSensitive: false), 'ಪ್ರಮಾಣ: ');
+      s = s.replaceAll(RegExp(r'\bTOTAL\s*[:\-]\s*', caseSensitive: false), 'ಒಟ್ಟು: ');
+      s = s.replaceAll(RegExp(r'\bSUBTOTAL\s*[:\-]\s*', caseSensitive: false), 'ಉಪ ಒಟ್ಟು: ');
+      s = s.replaceAll(RegExp(r'\bMRP\s*[:\-]\s*', caseSensitive: false), 'ಗರಿಷ್ಠ ಮಾರಾಟ ಬೆಲೆ: ');
+    } else if (language == 'hi-IN') {
+      s = s.replaceAll(RegExp(r'\b(?:EXP|EXPIRY)(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'समाप्ति तिथि: ');
+      s = s.replaceAll(RegExp(r'\bMFG(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'निर्माण तिथि: ');
+      s = s.replaceAll(RegExp(r'\bBATCH(?:\s*NO)?\s*[:\-]\s*', caseSensitive: false), 'बैच संख्या: ');
+      s = s.replaceAll(RegExp(r'\bQTY\s*[:\-]\s*', caseSensitive: false), 'मात्रा: ');
+      s = s.replaceAll(RegExp(r'\bTOTAL\s*[:\-]\s*', caseSensitive: false), 'कुल: ');
+      s = s.replaceAll(RegExp(r'\bSUBTOTAL\s*[:\-]\s*', caseSensitive: false), 'उप-योग: ');
+      s = s.replaceAll(RegExp(r'\bMRP\s*[:\-]\s*', caseSensitive: false), 'अधिकतम खुदरा मूल्य: ');
+    } else if (language == 'fil-PH' || language == 'tl-PH') {
+      s = s.replaceAll(RegExp(r'\b(?:EXP|EXPIRY)(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Petsa ng pagkapaso: ');
+      s = s.replaceAll(RegExp(r'\bMFG(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Petsa ng pagkakagawa: ');
+      s = s.replaceAll(RegExp(r'\bBATCH(?:\s*NO)?\s*[:\-]\s*', caseSensitive: false), 'Numero ng batch: ');
+      s = s.replaceAll(RegExp(r'\bQTY\s*[:\-]\s*', caseSensitive: false), 'Dami: ');
+      s = s.replaceAll(RegExp(r'\bTOTAL\s*[:\-]\s*', caseSensitive: false), 'Kabuuan: ');
+    } else if (language == 'ceb-PH') {
+      s = s.replaceAll(RegExp(r'\b(?:EXP|EXPIRY)(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Petsa sa pagkapaso: ');
+      s = s.replaceAll(RegExp(r'\bMFG(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Petsa sa pagbuhat: ');
+      s = s.replaceAll(RegExp(r'\bBATCH(?:\s*NO)?\s*[:\-]\s*', caseSensitive: false), 'Numero sa batch: ');
+      s = s.replaceAll(RegExp(r'\bQTY\s*[:\-]\s*', caseSensitive: false), 'Kadamuon: ');
+      s = s.replaceAll(RegExp(r'\bTOTAL\s*[:\-]\s*', caseSensitive: false), 'Tanan: ');
+    } else {
+      // English (en-IN, en-US)
+      s = s.replaceAll(RegExp(r'\b(?:EXP|EXPIRY)(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Expiry date: ');
+      s = s.replaceAll(RegExp(r'\bMFG(?:\s*DATE)?\s*[:\-]\s*', caseSensitive: false), 'Manufacturing date: ');
+      s = s.replaceAll(RegExp(r'\bBATCH(?:\s*NO)?\s*[:\-]\s*', caseSensitive: false), 'Batch number: ');
+      s = s.replaceAll(RegExp(r'\bQTY\s*[:\-]\s*', caseSensitive: false), 'Quantity: ');
+      s = s.replaceAll(RegExp(r'\bMRP\s*[:\-]\s*', caseSensitive: false), 'Maximum retail price: ');
+    }
+
+    return s;
+  }
+
   /// Expands currency, math, smart units, contact numbers, PIN/postal codes,
-  /// and educational/technical acronyms into natural spoken language for TTS.
+  /// packaging labels, and educational/technical acronyms into natural spoken language for TTS.
   static String expandForSpeech(String text, String language) {
     if (text.trim().isEmpty) return text;
 
@@ -1150,6 +1209,9 @@ class OcrSymbolNormalizer {
 
     // 1. Branch & Tech Acronyms (e.g. AI-ML -> A I M L / ಎ ಐ ಎಂ ಎಲ್ / एआई एमएल, never "AI millileter")
     s = _normalizeBranchAndAcronyms(s, language);
+
+    // 1b. Packaging & Label terms (e.g. EXP DATE: -> Expiry date: / Petsa ng pagkapaso: / ಅಂತ್ಯ ದಿನಾಂಕ: )
+    s = _normalizePackagingAndLabels(s, language);
 
     // 2. Smart units of measurement (e.g. 500ml -> 500 milliliters / 500 ಮಿಲಿಲೀಟರ್, 10kg -> 10 kilograms)
     s = _normalizeSmartUnits(s, language);

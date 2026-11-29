@@ -1312,13 +1312,15 @@ class _CameraScreenState extends State<CameraScreen>
           )
           .toList();
 
+      final activeLang = _languageController.selectedCode;
+
       if (result.lines.isEmpty) {
         HapticFeedback.vibrate();
         if (!_isMuted) {
           setState(() => _isSpeakingOcr = true);
           await _speechService.speakText(
-            'No readable text detected. Please hold closer.',
-            language: 'en-IN',
+            _getOcrNoTextPrompt(activeLang),
+            language: activeLang,
           );
           if (mounted && _modeController.isOcrGenerationValid(captureGen)) {
             setState(() => _isSpeakingOcr = false);
@@ -1329,8 +1331,8 @@ class _CameraScreenState extends State<CameraScreen>
         if (!_isMuted) {
           setState(() => _isSpeakingOcr = true);
           await _speechService.speakText(
-            'Text is too unclear to read reliably. Please hold steady in better lighting.',
-            language: 'en-IN',
+            _getOcrUnclearTextPrompt(activeLang),
+            language: activeLang,
           );
           if (mounted && _modeController.isOcrGenerationValid(captureGen)) {
             setState(() => _isSpeakingOcr = false);
@@ -1343,12 +1345,13 @@ class _CameraScreenState extends State<CameraScreen>
           await _speechService.speakOcrLines(
             result.lines,
             sceneSummary: result.sceneSummary,
+            preferredLanguage: activeLang,
           );
           if (mounted && _modeController.isOcrGenerationValid(captureGen)) {
             if (verifiedLines.length < result.lines.length) {
               await _speechService.speakText(
-                'Some unclear text could not be read reliably.',
-                language: 'en-IN',
+                _getOcrSomeUnclearPrompt(activeLang),
+                language: activeLang,
                 interrupt: false,
               );
             }
@@ -1367,10 +1370,11 @@ class _CameraScreenState extends State<CameraScreen>
           _isOcrRunning = false;
         });
         if (!_isMuted) {
+          final activeLang = _languageController.selectedCode;
           unawaited(
             _speechService.speakText(
-              'Could not read text. Please tap the screen to try again.',
-              language: 'en-IN',
+              _getOcrFailedPrompt(activeLang),
+              language: activeLang,
             ),
           );
         }
@@ -1381,6 +1385,38 @@ class _CameraScreenState extends State<CameraScreen>
         setState(() => _isOcrRunning = false);
       }
     }
+  }
+
+  String _getOcrNoTextPrompt(String lang) {
+    if (lang == 'kn-IN') return 'ಯಾವುದೇ ಓದಲು ಸಾಧ್ಯವಿರುವ ಪಠ್ಯ ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ಹತ್ತಿರ ಹಿಡಿಯಿರಿ.';
+    if (lang == 'hi-IN') return 'कोई पठनीय पाठ नहीं मिला। कृपया थोड़ा पास रखें।';
+    if (lang == 'fil-PH' || lang == 'tl-PH') return 'Walang nababasang teksto. Mangyaring ilapit nang kaunti.';
+    if (lang == 'ceb-PH') return 'Walay mabasa nga teksto. Palihug ipaduol ug gamay.';
+    return 'No readable text detected. Please hold closer.';
+  }
+
+  String _getOcrUnclearTextPrompt(String lang) {
+    if (lang == 'kn-IN') return 'ಪಠ್ಯವು ಅಸ್ಪಷ್ಟವಾಗಿದೆ. ದಯವಿಟ್ಟು ಬೆಳಕಿನಲ್ಲಿ ಸ್ಥಿರವಾಗಿ ಹಿಡಿಯಿರಿ.';
+    if (lang == 'hi-IN') return 'पाठ बहुत अस्पष्ट है। कृपया बेहतर रोशनी में स्थिर रखें।';
+    if (lang == 'fil-PH' || lang == 'tl-PH') return 'Masyadong malabo ang teksto. Mangyaring hawakan nang matatag sa maayos na liwanag.';
+    if (lang == 'ceb-PH') return 'Hanap kaayo ang teksto. Palihug gunitig tarong sa hayag.';
+    return 'Text is too unclear to read reliably. Please hold steady in better lighting.';
+  }
+
+  String _getOcrSomeUnclearPrompt(String lang) {
+    if (lang == 'kn-IN') return 'ಕೆಲವು ಅಸ್ಪಷ್ಟ ಪಠ್ಯಗಳನ್ನು ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.';
+    if (lang == 'hi-IN') return 'कुछ अस्पष्ट पाठ पढ़ा नहीं जा सका।';
+    if (lang == 'fil-PH' || lang == 'tl-PH') return 'Ang ilang malabong teksto ay hindi mabasa nang maaasahan.';
+    if (lang == 'ceb-PH') return 'Ang ubang hanap nga teksto wala mabasa sa husto.';
+    return 'Some unclear text could not be read reliably.';
+  }
+
+  String _getOcrFailedPrompt(String lang) {
+    if (lang == 'kn-IN') return 'ಪಠ್ಯವನ್ನು ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮರುಪ್ರಯತ್ನಿಸಲು ಪರದೆಯನ್ನು ಸ್ಪರ್ಶಿಸಿ.';
+    if (lang == 'hi-IN') return 'पाठ नहीं पढ़ा जा सका। कृपया पुनः प्रयास करने के लिए स्क्रीन स्पर्श करें।';
+    if (lang == 'fil-PH' || lang == 'tl-PH') return 'Hindi mabasa ang teksto. Mangyaring i-tap ang screen upang subukang muli.';
+    if (lang == 'ceb-PH') return 'Wala mabasa ang teksto. Palihug i-tap ang screen aron mosulay pag-usab.';
+    return 'Could not read text. Please tap the screen to try again.';
   }
 
   Future<bool> _setTorchFromAutoController(bool enabled) async {

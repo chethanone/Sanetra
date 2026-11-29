@@ -1089,15 +1089,29 @@ class SpeechService {
   Future<void> speakOcrLines(
     List<OcrLineResult> lines, {
     String? sceneSummary,
+    String? preferredLanguage,
   }) async {
     if (_isSelectorOpen) return;
     await initialize();
     if (!_initialized || _isSelectorOpen) return;
 
+    final defaultLang = (preferredLanguage != null && preferredLanguage.isNotEmpty)
+        ? preferredLanguage
+        : 'en-IN';
+
     if (lines.isEmpty) {
+      final noText = (defaultLang == 'kn-IN')
+          ? 'ಯಾವುದೇ ಪಠ್ಯ ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ಹತ್ತಿರ ಹಿಡಿಯಿರಿ.'
+          : (defaultLang == 'hi-IN')
+              ? 'कोई पाठ नहीं मिला। कृपया थोड़ा पास रखें।'
+              : (defaultLang == 'fil-PH' || defaultLang == 'tl-PH')
+                  ? 'Walang nakitang teksto. Mangyaring ilapit nang kaunti.'
+                  : (defaultLang == 'ceb-PH')
+                      ? 'Walay nakit-an nga teksto. Palihug ipaduol ug gamay.'
+                      : 'No text detected. Please hold closer.';
       await speakText(
-        'No text detected. Please hold closer.',
-        language: 'en-IN',
+        noText,
+        language: defaultLang,
       );
       return;
     }
@@ -1116,7 +1130,7 @@ class SpeechService {
     final groups = <({String lang, List<String> texts})>[];
     final trimmedSummary = sceneSummary?.trim() ?? '';
     if (trimmedSummary.isNotEmpty) {
-      groups.add((lang: 'en-IN', texts: [trimmedSummary]));
+      groups.add((lang: defaultLang, texts: [trimmedSummary]));
     }
     for (final line in lines) {
       if (line.isLanguageUncertain && line.confidence < 0.58) {
@@ -1131,9 +1145,23 @@ class SpeechService {
                 .map((s) => (lang: s.language, text: s.text))
           : [(lang: line.language, text: line.text)];
       for (final unit in units) {
-        final lang = (unit.lang == 'unknown' || unit.lang.isEmpty)
-            ? 'en-IN'
+        var lang = (unit.lang == 'unknown' || unit.lang.isEmpty)
+            ? defaultLang
             : unit.lang;
+
+        // If the recognized segment is in English/Latin, but user preferred language is Tagalog (fil-PH),
+        // Bisaya (ceb-PH), or US English (en-US), route the speech synthesis to their chosen voice!
+        if ((lang == 'en-IN' || lang == 'unknown') &&
+            preferredLanguage != null &&
+            preferredLanguage.isNotEmpty) {
+          if (preferredLanguage == 'fil-PH' ||
+              preferredLanguage == 'tl-PH' ||
+              preferredLanguage == 'ceb-PH' ||
+              preferredLanguage == 'en-US') {
+            lang = preferredLanguage;
+          }
+        }
+
         final txt = unit.text.trim();
         if (txt.isEmpty) continue;
         final spokenTxt = OcrSymbolNormalizer.expandForSpeech(txt, lang);
@@ -1147,9 +1175,18 @@ class SpeechService {
     }
 
     if (groups.isEmpty) {
+      final unclear = (defaultLang == 'kn-IN')
+          ? 'ಪಠ್ಯವು ಅಸ್ಪಷ್ಟವಾಗಿದೆ. ದಯವಿಟ್ಟು ಬೆಳಕಿನಲ್ಲಿ ಸ್ಥಿರವಾಗಿ ಹಿಡಿಯಿರಿ.'
+          : (defaultLang == 'hi-IN')
+              ? 'पाठ अस्पष्ट है। कृपया स्थिर रखें और पुनः प्रयास करें।'
+              : (defaultLang == 'fil-PH' || defaultLang == 'tl-PH')
+                  ? 'Malabo ang teksto. Mangyaring hawakan nang matatag at subukang muli.'
+                  : (defaultLang == 'ceb-PH')
+                      ? 'Hanap ang teksto. Palihug gunitig tarong ug sulayi pag-usab.'
+                      : 'Text unclear. Please hold steady and try again.';
       groups.add((
-        lang: 'en-IN',
-        texts: ['Text unclear. Please hold steady and try again.'],
+        lang: defaultLang,
+        texts: [unclear],
       ));
     }
 
