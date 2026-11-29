@@ -1,5 +1,18 @@
 # Changelog
 
+## v5.0.1 (2026-11-29)
+- **US Coin Denomination Precision & Exact Monetary Calculation:**
+  - Resolved US coin cent denominations across all cent classes (`USD_COIN_1_CENT` -> 1¢, `USD_COIN_5_CENT` -> 5¢, `USD_COIN_10_CENT` -> 10¢, `USD_COIN_25_CENT` -> 25¢, `USD_COIN_50_CENT` -> 50¢, `USD_COIN_1_DOLLAR` -> 100¢), completely eliminating $0 calculation errors and unstyled badges.
+  - Natural English spoken numbers for cents (e.g., "twenty-five cents", "five cents").
+- **Optical Chromaticity Calibration & Physical Misclassification Safety:**
+  - Activated candidate NMS and physical chromaticity screening for US and Philippine coins in production builds.
+  - Optical copper vs. silver physical color separation via red excess ($E_{\text{red}} \ge 0.055$) preventing copper Penny misclassifications as silver coins.
+  - Golden brass warmth disambiguation ($E_{\text{yellow}} \ge 0.13$) for Dollar coins.
+  - Multi-coin relative area arbitration for silver coins: Dime (252 mm²) < Nickel (353 mm²) < Quarter (462 mm²).
+  - Authentic metallic badges: Copper (`#B87333`), Silver (`#E0E0E0`), and Gold (`#FFD700`).
+- **Update Distribution Increment:**
+  - Version bumped to `5.0.1` (`versionCode: 18`) ensuring all active devices on `v1.0.0` through `v5.0.0` immediately detect and prompt for the update in-app.
+
 ## v5.0.0 (2026-11-29)
 - **Multi-Country Currency Recognition (India, Philippines, USA):**
   - Expanded offline currency detection engine to support 3 distinct currency systems: Indian Rupee (INR), Philippine Peso (PHP), and US Dollar (USD).

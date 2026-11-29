@@ -1,13 +1,13 @@
 {
-  "version": "5.0.0",
-  "versionCode": 17,
+  "version": "5.0.1",
+  "versionCode": 18,
   "minimumSupportedVersionCode": 2,
   "packageName": "com.sanetra.assistivevision",
   "platform": "android",
   "architecture": "arm64-v8a",
   "releaseType": "stable",
-  "apkAsset": "Sanetra-v5.0.0-arm64.apk",
-  "sha256": "2AAE8C73CDA682523B7C56EB126275D6EBCAC34A1FAA1CB968D45B9F52F8188E",
-  "releaseNotes": "Multi-country currency recognition (India, Philippines, USA), authentic Tagalog & Bisaya speech, 3D flip Country selector with auto-language selection, super smart line-by-line OCR with table/receipt alignment and handwriting/rotation dewarping, phone number & PIN/ZIP code normalization, and reliable flashlight control.",
-  "releaseUrl": "https://github.com/chethanone/Sanetra/releases/tag/v5.0.0"
+  "apkAsset": "Sanetra-v5.0.1-arm64.apk",
+  "sha256": "263235DD13918F35FD692EBB4617314A986E516F7A6A0E3C0D24504EB27AD557",
+  "releaseNotes": "Multi-country currency recognition (India, Philippines, USA), US coin cent denomination precision & optical chromaticity disambiguation, authentic Tagalog & Bisaya speech, 3D flip Country selector with auto-language selection, super smart line-by-line OCR with table/receipt alignment and handwriting/rotation dewarping, phone number & PIN/ZIP code normalization, and reliable flashlight control.",
+  "releaseUrl": "https://github.com/chethanone/Sanetra/releases/tag/v5.0.1"
 }

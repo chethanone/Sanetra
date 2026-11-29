@@ -33,8 +33,8 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = 17
-        versionName = "5.0.0"
+        versionCode = 18
+        versionName = "5.0.1"
         manifestPlaceholders["appLabel"] = "Vision Assistant"
     }
 

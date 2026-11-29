@@ -5,18 +5,18 @@
 Sanetra helps users identify Indian, Philippine and United States currency and read printed and handwritten text using an Android phone. Currency recognition, OCR, and speech run on the device. Internet access is used only for optional update checks and downloading a newer release.
 
 <p align="center">
-  <a href="https://github.com/chethanone/Sanetra/releases/download/v5.0.0/Sanetra-v5.0.0-arm64.apk">
-    <img alt="Download Sanetra v5.0.0" src="https://img.shields.io/badge/Download-Android%20APK-111111?style=for-the-badge&logo=android&logoColor=white">
+  <a href="https://github.com/chethanone/Sanetra/releases/download/v5.0.1/Sanetra-v5.0.1-arm64.apk">
+    <img alt="Download Sanetra v5.0.1" src="https://img.shields.io/badge/Download-Android%20APK-111111?style=for-the-badge&logo=android&logoColor=white">
   </a>
-  <a href="https://github.com/chethanone/Sanetra/releases/tag/v5.0.0">
-    <img alt="Release v5.0.0" src="https://img.shields.io/badge/Release-v5.0.0-555555?style=for-the-badge">
+  <a href="https://github.com/chethanone/Sanetra/releases/tag/v5.0.1">
+    <img alt="Release v5.0.1" src="https://img.shields.io/badge/Release-v5.0.1-555555?style=for-the-badge">
   </a>
 </p>
 
-> **Current Android release:** v5.0.0 (versionCode 17) · arm64-v8a  
+> **Current Android release:** v5.0.1 (versionCode 18) · arm64-v8a  
 > **Package ID:** `com.sanetra.assistivevision`  
-> **Release:** [Sanetra v5.0.0 on GitHub Releases](https://github.com/chethanone/Sanetra/releases/tag/v5.0.0)  
-> **Upgrade path:** Compatible installations using `com.sanetra.assistivevision` (`v2.0.0`–`v3.0.1.1`) update in place to v5.0.0 via the in-app update checker when connected to the internet. Legacy `v1.0.0` installations (`com.visionassistant.vision_assistant.visionmission`) use a different package ID and require the documented manual migration.
+> **Release:** [Sanetra v5.0.1 on GitHub Releases](https://github.com/chethanone/Sanetra/releases/tag/v5.0.1)  
+> **Upgrade path:** Compatible installations using `com.sanetra.assistivevision` (`v2.0.0`–`v5.0.0`) update in place to v5.0.1 via the in-app update checker when connected to the internet. Legacy `v1.0.0` installations (`com.visionassistant.vision_assistant.visionmission`) use a different package ID and require the documented manual migration.
 
 ## What it does
 
@@ -73,7 +73,7 @@ The active model files and technical metadata are listed in the [Model Catalog](
 
 ## Download and install
 
-**[Download Sanetra v5.0.0 for Android (arm64-v8a)](https://github.com/chethanone/Sanetra/releases/download/v5.0.0/Sanetra-v5.0.0-arm64.apk)**
+**[Download Sanetra v5.0.1 for Android (arm64-v8a)](https://github.com/chethanone/Sanetra/releases/download/v5.0.1/Sanetra-v5.0.1-arm64.apk)**
 
 1. Download the APK asset from the release link above.
 2. Open the downloaded APK on an Android device running the supported `arm64-v8a` architecture.
@@ -83,7 +83,7 @@ The active model files and technical metadata are listed in the [Model Catalog](
 
 Android requires user confirmation to install an APK. Sanetra does not silently install updates.
 
-**Release details:** [v5.0.0 release notes and APK](https://github.com/chethanone/Sanetra/releases/tag/v5.0.0) · [All releases](https://github.com/chethanone/Sanetra/releases) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**Release details:** [v5.0.1 release notes and APK](https://github.com/chethanone/Sanetra/releases/tag/v5.0.1) · [All releases](https://github.com/chethanone/Sanetra/releases) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Build from source
 
