@@ -2,31 +2,32 @@
 
 **An offline-first assistive vision app for blind and low-vision users.**
 
-Sanetra helps users identify Indian currency and read printed text using an Android phone. Currency recognition, OCR, and speech run on the device. Internet access is used only for optional update checks and downloading a newer release.
+Sanetra helps users identify Indian, Philippine and United States currency and read printed and handwritten text using an Android phone. Currency recognition, OCR, and speech run on the device. Internet access is used only for optional update checks and downloading a newer release.
 
 <p align="center">
-  <a href="https://github.com/chethanone/Sanetra/releases/download/v3.0.1.1/Sanetra-v3.0.1.1-arm64.apk">
-    <img alt="Download Sanetra v3.0.1.1" src="https://img.shields.io/badge/Download-Android%20APK-111111?style=for-the-badge&logo=android&logoColor=white">
+  <a href="https://github.com/chethanone/Sanetra/releases/download/v5.0.0/Sanetra-v5.0.0-arm64.apk">
+    <img alt="Download Sanetra v5.0.0" src="https://img.shields.io/badge/Download-Android%20APK-111111?style=for-the-badge&logo=android&logoColor=white">
   </a>
-  <a href="https://github.com/chethanone/Sanetra/releases/tag/v3.0.1.1">
-    <img alt="Release v3.0.1.1" src="https://img.shields.io/badge/Release-v3.0.1.1-555555?style=for-the-badge">
+  <a href="https://github.com/chethanone/Sanetra/releases/tag/v5.0.0">
+    <img alt="Release v5.0.0" src="https://img.shields.io/badge/Release-v5.0.0-555555?style=for-the-badge">
   </a>
 </p>
 
-> **Current Android release:** v3.0.1.1 (versionCode 15) · arm64-v8a  
+> **Current Android release:** v5.0.0 (versionCode 17) · arm64-v8a  
 > **Package ID:** `com.sanetra.assistivevision`  
-> **Release:** [Sanetra v3.0.1.1 on GitHub Releases](https://github.com/chethanone/Sanetra/releases/tag/v3.0.1.1)  
-> **Upgrade path:** Compatible installations using `com.sanetra.assistivevision` (`v2.0.0`–`v2.2.0.1`) update in place via the in-app update checker when connected to the internet. Legacy `v1.0.0` installations (`com.visionassistant.vision_assistant.visionmission`) use a different package ID and require the documented manual migration.
+> **Release:** [Sanetra v5.0.0 on GitHub Releases](https://github.com/chethanone/Sanetra/releases/tag/v5.0.0)  
+> **Upgrade path:** Compatible installations using `com.sanetra.assistivevision` (`v2.0.0`–`v3.0.1.1`) update in place to v5.0.0 via the in-app update checker when connected to the internet. Legacy `v1.0.0` installations (`com.visionassistant.vision_assistant.visionmission`) use a different package ID and require the documented manual migration.
 
 ## What it does
 
+- **Multi-country currency recognition:** identifies and counts supported Indian (INR), Philippine (PHP) and United States (USD) banknote and coin denominations, including hand-held, partially visible, near/far and multiple-item presentations. Choose the country from the flip-card Country selector (swipe left); the country's first language is selected automatically.
 - **Indian currency recognition:** identifies and counts supported Indian banknote and coin denominations. The production pipeline includes detection, identity/safety checks, temporal tracking and duplicate-announcement suppression. Currency guidance distinguishes a confirmed invalid/non-currency presentation (`INVALID`) from an uncertain or low-confidence observation (`UNRECOGNISED`). Visual checks assist denomination recognition; they do not guarantee physical authenticity or replace bank-grade counterfeit detection.
 - **OCR text reading:** captures and reads printed text on user request. The OCR pipeline includes text detection and recognition, spatial grouping, layout-aware reading order and handling for rotated or inverted text.
 - **Reading order and layout awareness:** groups text regions into spatial blocks and reads lines in sequence to reduce jumping between columns or unrelated regions.
-- **Multilingual script handling:** separates English, Hindi and Kannada text spans when they appear together, subject to recognition quality and the selected OCR models.
-- **Spoken symbol and unit expansion:** expands supported currency symbols, arithmetic operators, percentages, common units and packaging abbreviations into speech-friendly forms.
+- **Multilingual script handling:** separates English, Hindi and Kannada text spans when they appear together, subject to recognition quality and the selected OCR models. Latin-script text is spoken with a Tagalog or Bisaya voice when either language is selected.
+- **Spoken symbol and unit expansion:** expands supported currency symbols, arithmetic operators, percentages, common units and packaging abbreviations into speech-friendly forms. Phone numbers, PIN/ZIP/postal codes and acronyms (for example `AI-ML`) are read digit-by-digit or letter-by-letter instead of as large numbers or units.
 - **Kannada handwriting handling:** includes image-processing improvements intended to preserve fine Kannada strokes and matras. Handwriting performance depends on writing quality and image conditions and should not be treated as guaranteed recognition.
-- **Offline voice assistance:** speaks currency and OCR results using supported offline speech resources available on the device. Currency speech includes the configured language options; OCR language support is English, Hindi and Kannada.
+- **Offline voice assistance:** speaks currency and OCR results using supported offline speech resources available on the device. Supported speech languages are English (India and US), Kannada, Hindi, Tagalog and Bisaya (Cebuano). OCR recognition covers English/Latin, Hindi and Kannada scripts.
 - **Hands-free controls:** physical volume-button interactions support the configured OCR and currency controls.
 - **Low-light assistance:** uses the device's ambient-light capability to assist camera use where supported.
 - **Optional app updates:** checks the project's GitHub update manifest when connectivity is available. Android requires user approval to install a downloaded update.
@@ -45,18 +46,18 @@ After installation and setup, core recognition and speech features are designed 
 
 Sanetra does not require cloud OCR or cloud inference for its normal recognition workflow.
 
-## v3.0.1.1 release highlights
+## v5.0.0 release highlights
 
-- **Status Indicator:** Currency idle indicator displays `OFFLINE` with a glowing warm-yellow dot (`#FFD600`), switching to `DETECTED (N)` with a green dot (`#00E676`) upon detection.
-- **Spatial Line-by-Line OCR:** Systematically traverses bounding boxes line-by-line within columns to avoid jumping across independent sections.
-- **Orientation Normalization:** Image unwarping and reading-sequence normalization for inverted (180°), rotated, and curved text.
-- **Multilingual Script Isolation:** Segregates mixed English, Hindi, and Kannada script spans into coherent reading sentences.
-- **Spoken Symbol & Unit Expansion:** Expands currency symbols (`₹`, `$`, `€`, `£`, `¥`), arithmetic operators (`+`, `-`, `×`, `÷`, `=`), and packaging abbreviations (`%`, `@`, `kg`, `gm`, `ml`, `l`, etc.) into speech.
-- **Kannada Handwriting Recovery:** Preserves delicate Kannada loops, curves, and subscript matras using local adaptive thresholding.
-- **Currency Result Semantics:** Distinguishes `INVALID` (saying `"Invalid"` / `"अमान्य"` / `"ಅಮಾನ್ಯ"`) from `UNRECOGNISED` (providing positioning guidance) with corresponding red and amber visual treatment.
-- **Exhaustive Indian Currency Specifications:** Comprehensive physical dimensions, aspect ratios, color palettes, and motifs embedded for all Indian banknote series and coin denominations.
+- **Philippine currency (PHP):** recognition of circulating Philippine banknotes (including polymer bills) and coins, tuned for hand-held, partial, near/far and multiple-item views, with background-clutter rejection.
+- **United States currency (USD):** new third country with recognition of circulating US banknotes and coins, spoken in US English.
+- **Country selector:** flip-card Country selection (swipe left) and Voice selection (swipe right). Selecting a country automatically switches to that country's first language if the user does not pick another voice.
+- **Tagalog and Bisaya speech:** native Tagalog speech and natural Bisaya (Cebuano) speech using the Philippine offline voice; the language slider announces Tagalog correctly.
+- **Smarter OCR:** section-wise, column-aware, line-by-line reading; aligned label/value rows (receipts, medicine labels, price lists) read row by row; extra 90°/270° orientation checks; stronger handwriting rescue for English, Hindi and Kannada.
+- **Number, code and unit intelligence:** phone numbers, PIN/ZIP/postal codes and long digit strings are read in digit groups (never as "billions"); units are expanded only after a number; acronyms such as `AI-ML` are spelled out instead of being read as "milliliters"; packaging terms (EXP, MFG, BATCH, QTY, TOTAL, MRP) are spoken in all five languages.
+- **Localized OCR prompts:** OCR guidance and scene summaries are spoken in the selected language.
+- **Flashlight fixes:** the hardware torch now reliably turns on when announced, auto-flashlight uses luminance hysteresis to avoid false or stuck ON states, and flashlight announcements are no longer dropped.
 
-The release summary reports **53/53 automated regression tests passed** across the tracker, coin-safety, OCR layout/handwriting, flashlight, candidate-replay, and updater test groups. Automated tests are not a substitute for physical-device validation across all Android models and real-world conditions.
+The release summary reports **259/259 automated tests passed** across the currency tracker and safety, Philippine and US currency, country/voice selector, speech, OCR layout/handwriting/number-normalization, flashlight, candidate-replay and updater test groups. Automated tests are not a substitute for physical-device validation across all Android models and real-world conditions.
 
 ## Technology
 
@@ -72,7 +73,7 @@ The active model files and technical metadata are listed in the [Model Catalog](
 
 ## Download and install
 
-**[Download Sanetra v3.0.1.1 for Android (arm64-v8a)](https://github.com/chethanone/Sanetra/releases/download/v3.0.1.1/Sanetra-v3.0.1.1-arm64.apk)**
+**[Download Sanetra v5.0.0 for Android (arm64-v8a)](https://github.com/chethanone/Sanetra/releases/download/v5.0.0/Sanetra-v5.0.0-arm64.apk)**
 
 1. Download the APK asset from the release link above.
 2. Open the downloaded APK on an Android device running the supported `arm64-v8a` architecture.
@@ -82,7 +83,7 @@ The active model files and technical metadata are listed in the [Model Catalog](
 
 Android requires user confirmation to install an APK. Sanetra does not silently install updates.
 
-**Release details:** [v3.0.1.1 release notes and APK](https://github.com/chethanone/Sanetra/releases/tag/v3.0.1.1) · [All releases](https://github.com/chethanone/Sanetra/releases) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**Release details:** [v5.0.0 release notes and APK](https://github.com/chethanone/Sanetra/releases/tag/v5.0.0) · [All releases](https://github.com/chethanone/Sanetra/releases) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Build from source
 
@@ -118,11 +119,11 @@ The project uses release-signing credentials for production builds. Never commit
 
 ## Validation and known limitations
 
-The v3.0.1.1 release summary reports 53/53 automated regression tests passing. These tests cover the listed automated test groups; they do not establish universal accuracy or guarantee identical behavior on every physical Android device.
+The v5.0.0 release summary reports 251/251 automated tests passing. These tests cover the listed automated test groups; they do not establish universal accuracy or guarantee identical behavior on every physical Android device.
 
 Recognition quality depends on lighting, focus, text size, print and handwriting quality, currency condition, viewing angle and scene complexity. OCR may fail on unclear, heavily distorted or partially obscured text. Currency visual checks are not bank-grade counterfeit verification. Offline speech depends on compatible voice resources being installed or bundled for the selected language.
 
-The repository's earlier device-validation records identify a Nothing Phone (3a) Pro as a primary validation device for earlier releases. Do not infer that every device model has been physically tested for v3.0.1.1.
+The repository's earlier device-validation records identify a Nothing Phone (3a) Pro as a primary validation device for earlier releases. Do not infer that every device model has been physically tested for v5.0.0.
 
 ### Android release signing
 

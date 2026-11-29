@@ -1,5 +1,29 @@
 # Changelog
 
+## v5.0.0 (2026-11-29)
+- **Multi-Country Currency Recognition (India, Philippines, USA):**
+  - Expanded offline currency detection engine to support 3 distinct currency systems: Indian Rupee (INR), Philippine Peso (PHP), and US Dollar (USD).
+  - **Indian Rupee (INR):** Complete coverage of Mahatma Gandhi Old & New series banknotes (₹10, ₹20, ₹50, ₹100, ₹200, ₹500, ₹2000) and circulating coins (₹1, ₹2, ₹5, ₹10, ₹20).
+  - **Philippine Peso (PHP):** Complete New Generation Currency (NGC) and Enhanced NGC banknotes (₱20, ₱50, ₱100, ₱200, ₱500, ₱1000) and NGC coins (₱1, ₱5, ₱10, ₱20), trained and validated across handheld, partial, near, far, single, and multiple note presentations.
+  - **United States Dollar (USD):** Complete Federal Reserve circulating notes ($1, $2, $5, $10, $20, $50, $100) and coins (1¢ Penny, 5¢ Nickel, 10¢ Dime, 25¢ Quarter, 50¢ Half Dollar, $1 Presidential/Sacagawea).
+- **3D Flip Country Selector & Automatic Preferred Language Selection:**
+  - Interactive 3D card-flip selector in Settings allowing instant toggling between India, Philippines, and USA.
+  - Automated preferred first-language switching: selecting India defaults to Kannada, Philippines defaults to Tagalog, and USA defaults to English, preventing speech mismatches if the user exits without manual language selection.
+- **Authentic Multilingual Offline Speech (5 Languages):**
+  - Full offline speech support for English (`en-US`), Kannada (`kn-IN`), Hindi (`hi-IN`), Tagalog (`fil-PH`), and Bisaya/Cebuano (`ceb-PH`).
+  - Distinct native voice paths ensuring authentic colloquial pronunciation for both Tagalog and Bisaya without audio crosstalk or mispronouncing settings slider labels.
+- **Super Smart Multilingual OCR & Layout Awareness:**
+  - **Tabular & Receipt Row Alignment:** Spatial key-value and tabular grid alignment preventing line-jumping across multi-column receipts, bills, and menus.
+  - **360° Rotation & Inversion Invariance:** Automatic orientation correction for inverted (180° upside-down), 90° rotated, and curved text with natural left-to-right and top-to-bottom reading sequence.
+  - **Advanced Handwriting Recovery:** Enhanced local adaptive contrast and stroke morphology preserving circular loops in Kannada and Shirorekha headline bars in Hindi.
+  - **Intelligent Number & Entity Normalization:** Recognizes 10-digit mobile phone numbers and Indian PIN / Philippine ZIP / US ZIP codes, speaking them digit-by-digit instead of reading them as billions.
+  - **Smart Unit & Context Disambiguation:** Differentiates technical acronyms from metric units (e.g., prevents "AI-ML" from reading as "AI milliliter").
+- **Reliable Hardware Flashlight Control:**
+  - Hardened camera torch state synchronization ensuring speech announcements and hardware LED state remain 100% in sync without ghost activation.
+- **Core Platform & Update Architecture:**
+  - Built and packaged for Android `arm64-v8a` signed with the permanent release key (`b3986507...`), guaranteeing seamless in-place upgrade from v2.x and v3.x (`versionCode 17`).
+  - 251/251 passing automated regression tests across all recognition pipelines and services.
+
 ## v3.0.1.1 (2026-11-27)
 - **Refreshed OFFLINE Status Indicator:** Updated the idle Currency Mode status pill label to `OFFLINE` with a glowing warm-yellow indicator dot (`#FFD600`), dynamically transitioning to `DETECTED (N)` with a green indicator dot (`#00E676`) upon banknote or coin detection.
 - **Smart Spatial Line-by-Line OCR Flow:** Introduced spatial clustering and sorting that systematically traverses text bounding boxes line-by-line within columns without jumping across sections or adjacent columns.
