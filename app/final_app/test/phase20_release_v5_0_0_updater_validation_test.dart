@@ -8,25 +8,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vision_assistant/services/app_update_service.dart';
 
 void main() {
-  group('Sanetra v5.0.1 Production Updater Verification', () {
+  group('Sanetra v5.0.2 Production Updater Verification', () {
     const String expectedSha256 =
-        '263235DD13918F35FD692EBB4617314A986E516F7A6A0E3C0D24504EB27AD557';
+        '7514858F363AA0ACBD06DFE9183E6DC2EC44634387EB52FEA43184C3C135E855';
     const String expectedSignerFingerprint =
         'b3986507f0092f9296342fca8fe12c7c6f2e63d4e9516399690be422149a1389';
     const String productionManifestJson =
         '''
 {
-  "version": "5.0.1",
-  "versionCode": 18,
+  "version": "5.0.2",
+  "versionCode": 19,
   "minimumSupportedVersionCode": 2,
   "packageName": "com.sanetra.assistivevision",
   "platform": "android",
   "architecture": "arm64-v8a",
   "releaseType": "stable",
-  "apkAsset": "Sanetra-v5.0.1-arm64.apk",
+  "apkAsset": "Sanetra-v5.0.2-arm64.apk",
   "sha256": "$expectedSha256",
-  "releaseNotes": "Multi-country currency recognition (India, Philippines, USA), US coin cent denomination precision & optical chromaticity disambiguation, authentic Tagalog & Bisaya speech, 3D flip Country selector with auto-language selection, super smart line-by-line OCR with table/receipt alignment and handwriting/rotation dewarping, phone number & PIN/ZIP code normalization, and reliable flashlight control.",
-  "releaseUrl": "https://github.com/chethanone/Sanetra/releases/tag/v5.0.1"
+  "releaseNotes": "Philippine Peso (PHP) 500 vs 1000 banknote chromaticity disambiguation, natural Bisaya (Cebuano) speech phonetic normalization for 'usa', multi-country currency recognition (India, Philippines, USA), US coin cent denomination precision, 3D flip Country selector, super smart line-by-line OCR, and flashlight control.",
+  "releaseUrl": "https://github.com/chethanone/Sanetra/releases/tag/v5.0.2"
 }
 ''';
 
@@ -51,40 +51,47 @@ void main() {
       supportedAbis: ['arm64-v8a', 'armeabi-v7a'],
     );
 
-    test('1. Manifest parser validates production 5.0.1 manifest cleanly', () {
+    const installedV502 = InstalledAppInfo(
+      packageName: 'com.sanetra.assistivevision',
+      versionName: '5.0.2',
+      versionCode: 19,
+      supportedAbis: ['arm64-v8a', 'armeabi-v7a'],
+    );
+
+    test('1. Manifest parser validates production 5.0.2 manifest cleanly', () {
       final manifest = UpdateManifest.tryParse(productionManifestJson);
       expect(manifest, isNotNull);
-      expect(manifest!.version, '5.0.1');
-      expect(manifest.versionCode, 18);
+      expect(manifest!.version, '5.0.2');
+      expect(manifest.versionCode, 19);
       expect(manifest.minimumSupportedVersionCode, 2);
       expect(manifest.packageName, 'com.sanetra.assistivevision');
       expect(manifest.platform, 'android');
       expect(manifest.architecture, 'arm64-v8a');
       expect(manifest.releaseType, 'stable');
-      expect(manifest.apkAsset, 'Sanetra-v5.0.1-arm64.apk');
+      expect(manifest.apkAsset, 'Sanetra-v5.0.2-arm64.apk');
       expect(manifest.sha256, expectedSha256);
       expect(
         manifest.resolvedDownloadUrl,
-        'https://github.com/chethanone/Sanetra/releases/download/v5.0.1/Sanetra-v5.0.1-arm64.apk',
+        'https://github.com/chethanone/Sanetra/releases/download/v5.0.2/Sanetra-v5.0.2-arm64.apk',
       );
     });
 
     test(
-      '2. Real update/latest.json file matches production v5.0.1 schema',
+      '2. Real update/latest.json file matches production v5.0.2 schema',
       () {
         final file = File('../../update/latest.json');
         if (file.existsSync()) {
           final content = file.readAsStringSync();
           final manifest = UpdateManifest.tryParse(content);
           expect(manifest, isNotNull);
-          expect(manifest!.version, '5.0.1');
-          expect(manifest.versionCode, 18);
+          expect(manifest!.version, '5.0.2');
+          expect(manifest.versionCode, 19);
           expect(manifest.sha256, expectedSha256);
         }
       },
     );
 
-    test('3. v3.0.1.1 and v5.0.0 -> v5.0.1 discovery succeeds with updateAvailable status', () async {
+    test('3. v3.0.1.1, v5.0.0 and v5.0.1 -> v5.0.2 discovery succeeds with updateAvailable status', () async {
       final svcV3 = AppUpdateService(
         checkConnectivity: () async => true,
         getInstalledAppInfo: () async => installedV3011,
@@ -94,8 +101,8 @@ void main() {
       final resV3 = await svcV3.checkForUpdate(force: true);
       expect(resV3.status, UpdateCheckStatus.updateAvailable);
       expect(resV3.manifest, isNotNull);
-      expect(resV3.manifest!.version, '5.0.1');
-      expect(resV3.manifest!.versionCode, 18);
+      expect(resV3.manifest!.version, '5.0.2');
+      expect(resV3.manifest!.versionCode, 19);
       await svcV3.dispose();
 
       final svcV5 = AppUpdateService(
@@ -107,23 +114,36 @@ void main() {
       final resV5 = await svcV5.checkForUpdate(force: true);
       expect(resV5.status, UpdateCheckStatus.updateAvailable);
       expect(resV5.manifest, isNotNull);
-      expect(resV5.manifest!.version, '5.0.1');
-      expect(resV5.manifest!.versionCode, 18);
+      expect(resV5.manifest!.version, '5.0.2');
+      expect(resV5.manifest!.versionCode, 19);
       await svcV5.dispose();
+
+      final svcV501 = AppUpdateService(
+        checkConnectivity: () async => true,
+        getInstalledAppInfo: () async => installedV501,
+        fetchManifest: (_, _) async => productionManifestJson,
+      );
+
+      final resV501 = await svcV501.checkForUpdate(force: true);
+      expect(resV501.status, UpdateCheckStatus.updateAvailable);
+      expect(resV501.manifest, isNotNull);
+      expect(resV501.manifest!.version, '5.0.2');
+      expect(resV501.manifest!.versionCode, 19);
+      await svcV501.dispose();
     });
 
     test(
-      '4. Already-current v5.0.1 suppresses update prompt (upToDate)',
+      '4. Already-current v5.0.2 suppresses update prompt (upToDate)',
       () async {
         final svc = AppUpdateService(
           checkConnectivity: () async => true,
-          getInstalledAppInfo: () async => installedV501,
+          getInstalledAppInfo: () async => installedV502,
           fetchManifest: (_, _) async => productionManifestJson,
         );
 
         final res = await svc.checkForUpdate(force: true);
         expect(res.status, UpdateCheckStatus.upToDate);
-        expect(res.manifest?.versionCode, 18);
+        expect(res.manifest?.versionCode, 19);
         await svc.dispose();
       },
     );
@@ -258,7 +278,7 @@ void main() {
         final res = await svc.downloadAndInstall(manifest);
         expect(res.success, isTrue);
         expect(handedOffPackage, 'com.sanetra.assistivevision');
-        expect(handedOffPath, endsWith('Sanetra-v5.0.1-arm64.apk'));
+        expect(handedOffPath, endsWith('Sanetra-v5.0.2-arm64.apk'));
         await svc.dispose();
       } finally {
         await tempDir.delete(recursive: true);

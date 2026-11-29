@@ -1213,6 +1213,14 @@ class OcrSymbolNormalizer {
     // 1b. Packaging & Label terms (e.g. EXP DATE: -> Expiry date: / Petsa ng pagkapaso: / ಅಂತ್ಯ ದಿನಾಂಕ: )
     s = _normalizePackagingAndLabels(s, language);
 
+    // 1c. Phonetic protection for Bisaya 'usa' (meaning "One" / 1) so TTS engines
+    // never misread it as the country acronym "U-S-A"
+    if (language == 'ceb-PH') {
+      s = s
+          .replaceAllMapped(RegExp(r'\bUsa\b'), (m) => 'Oosa')
+          .replaceAllMapped(RegExp(r'\busa\b'), (m) => 'oosa');
+    }
+
     // 2. Smart units of measurement (e.g. 500ml -> 500 milliliters / 500 ಮಿಲಿಲೀಟರ್, 10kg -> 10 kilograms)
     s = _normalizeSmartUnits(s, language);
 

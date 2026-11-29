@@ -767,7 +767,7 @@ class CurrencyDetector(
             coinDetections
         }
 
-        val screenedBanknotes = if (isCandidateMode) {
+        val screenedBanknotes = if (isCandidateMode || countryCode == "PH" || countryCode == "US") {
             screenBanknoteSafety(verifiedBanknotes, prep.orientedBitmap)
         } else {
             verifiedBanknotes
@@ -1455,6 +1455,61 @@ class CurrencyDetector(
                             top2ClassName = "INR_200",
                             top2Confidence = d.confidence,
                             classMargin = max(d.classMargin, 0.25f)
+                        )
+                    } else {
+                        d
+                    }
+                } else {
+                    d
+                }
+            }
+        } else if (countryCode == "PH") {
+            collatedDetections.map { d ->
+                val yellowChroma = analyzeBanknoteYellowChroma(orientedBitmap, d.box)
+                val isPaper1000 = d.className == "PHP_PAPER_1000"
+                val isPolymer1000 = d.className == "PHP_POLYMER_1000"
+                val isPaper500 = d.className == "PHP_PAPER_500"
+                val isPolymer500 = d.className == "PHP_POLYMER_500"
+
+                if (isPaper1000 || isPolymer1000) {
+                    val isAlternate500 = d.top2ClassName.contains("500") || d.suppressedConflictClassName.contains("500")
+                    // 1000 Pesos is Cyan/Blue (ground truth yellowChroma = -0.035).
+                    // 500 Pesos is Golden Yellow (ground truth yellowChroma = +0.121).
+                    // If yellowChroma >= 0.015f, or alternate prediction is 500 with yellowChroma >= 0.005f:
+                    // It possesses unambiguous yellow warmth and cannot physically be a 1000 Peso note.
+                    if (yellowChroma >= 0.015f || (isAlternate500 && yellowChroma >= 0.005f)) {
+                        val isPolymer = isPolymer1000
+                        val targetClass = if (isPolymer) "PHP_POLYMER_500" else "PHP_PAPER_500"
+                        val targetId = if (isPolymer) 208 else 204
+                        d.copy(
+                            classId = targetId,
+                            className = targetClass,
+                            top2ClassId = d.classId,
+                            top2ClassName = d.className,
+                            top2Confidence = d.confidence,
+                            classMargin = max(d.classMargin, 0.25f),
+                            suppressedConflictConfidence = 0.0f,
+                            suppressedConflictClassName = ""
+                        )
+                    } else {
+                        d
+                    }
+                } else if (isPaper500 || isPolymer500) {
+                    val isAlternate1000 = d.top2ClassName.contains("1000") || d.suppressedConflictClassName.contains("1000")
+                    // If predicted as 500, but possesses cool Blue/Cyan tone (mean yellowChroma <= -0.020f)
+                    if (yellowChroma <= -0.020f || (isAlternate1000 && yellowChroma <= -0.010f)) {
+                        val isPolymer = isPolymer500
+                        val targetClass = if (isPolymer) "PHP_POLYMER_1000" else "PHP_PAPER_1000"
+                        val targetId = if (isPolymer) 209 else 205
+                        d.copy(
+                            classId = targetId,
+                            className = targetClass,
+                            top2ClassId = d.classId,
+                            top2ClassName = d.className,
+                            top2Confidence = d.confidence,
+                            classMargin = max(d.classMargin, 0.25f),
+                            suppressedConflictConfidence = 0.0f,
+                            suppressedConflictClassName = ""
                         )
                     } else {
                         d

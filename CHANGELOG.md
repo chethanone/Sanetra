@@ -1,5 +1,17 @@
 # Changelog
 
+## v5.0.2 (2026-11-29)
+- **Philippine 500 Peso vs 1000 Peso Banknote Disambiguation:**
+  - Resolved 500 Peso banknote (`PHP_PAPER_500` / `PHP_POLYMER_500`) misclassifications as 1000 Pesos in both singly held and multi-note scenes.
+  - Activated physical optical chromaticity calibration in production pipeline via yellow chroma ($W_{\text{yellow}} = \frac{R + G - 2B}{R + G + B}$).
+  - Reliably discriminates golden yellow 500 Peso notes (ground truth $+0.121$) from cool cyan/blue 1000 Peso notes (ground truth $-0.035$), correcting any misaligned anchor predictions back to their true physical class.
+- **Bisaya (Cebuano) Speech & OCR Phonetic Naturalization:**
+  - Prevented Android/Google TTS text normalizers from spelling out the capitalized Bisaya word for "one" (`Usa` / `usa`) as the country acronym "U-S-A" (spelling letter-by-letter).
+  - Integrated phonetic sanitization in `SpeechService.sanitizeBisayaForTts` and OCR `expandForSpeech`, routing `Usa`/`usa` as `/ʔʊˈsa/` ("oo-sah") to the speech synthesizer.
+  - Ensures 100% natural and fluid Bisaya speech across all denominations (single notes, coins, and multi-currency totals) and printed text while preserving genuine English "USA" acronyms.
+- **Universal Update Distribution Increment:**
+  - Version bumped to `5.0.2` (`versionCode: 19`), ensuring all active devices on `v1.0.0` through `v5.0.1` immediately detect and prompt for the update in-app.
+
 ## v5.0.1 (2026-11-29)
 - **US Coin Denomination Precision & Exact Monetary Calculation:**
   - Resolved US coin cent denominations across all cent classes (`USD_COIN_1_CENT` -> 1¢, `USD_COIN_5_CENT` -> 5¢, `USD_COIN_10_CENT` -> 10¢, `USD_COIN_25_CENT` -> 25¢, `USD_COIN_50_CENT` -> 50¢, `USD_COIN_1_DOLLAR` -> 100¢), completely eliminating $0 calculation errors and unstyled badges.

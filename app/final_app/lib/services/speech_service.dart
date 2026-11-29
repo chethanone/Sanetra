@@ -805,6 +805,24 @@ class SpeechService {
     return true;
   }
 
+  /// Phonetically sanitizes Bisaya / Philippine currency text so that 'Usa' / 'usa'
+  /// (meaning "One" / 1 in Bisaya) is never mispronounced by TTS text normalizers
+  /// as the country acronym "U-S-A"!
+  static String sanitizeBisayaForTts(String text, {String? language}) {
+    if (language == 'ceb-PH' ||
+        text.contains('ka piso') ||
+        text.contains('ka sentimo') ||
+        text.contains('nga papel') ||
+        text.contains('sensilyo') ||
+        text.contains('Kinatibuk-an') ||
+        text.contains('Posibleng usa')) {
+      return text
+          .replaceAllMapped(RegExp(r'\bUsa\b'), (m) => 'Oosa')
+          .replaceAllMapped(RegExp(r'\busa\b'), (m) => 'oosa');
+    }
+    return text;
+  }
+
   Future<void> _speakChunkGuarded(
     String chunk,
     int myEpoch, {
@@ -815,6 +833,14 @@ class SpeechService {
     final completer = Completer<void>();
     _activeUtteranceCompleter = completer;
     _isSpeaking = true;
+
+    // In Bisaya/Cebuano or Philippine currency speech, ensure the word 'Usa' / 'usa'
+    // (meaning "One" / 1 in Bisaya) is never mispronounced by TTS text normalizers
+    // as the country acronym "U-S-A"!
+    final String sanitizedChunk = sanitizeBisayaForTts(
+      chunk,
+      language: _lastPreparedLang,
+    );
 
     try {
       if (_lastPreparedLang == 'ceb-PH') {
@@ -830,7 +856,7 @@ class SpeechService {
             debugPrint('[BISAYA-RESULT] res=$res epoch=$myEpoch/$_speechEpoch');
           } catch (e) {
             debugPrint('[BISAYA-AUDIO] Channel speak failed, fallback to TTS: $e');
-            final speakFuture = _tts.speak(chunk);
+            final speakFuture = _tts.speak(sanitizedChunk);
             final speakRes = await Future.any<dynamic>([
               speakFuture,
               completer.future.then((_) => 'interrupted'),
@@ -838,7 +864,7 @@ class SpeechService {
             debugPrint('[TTS-RESULT] res=$speakRes epoch=$myEpoch/$_speechEpoch');
           }
         } else {
-          final speakFuture = _tts.speak(chunk);
+          final speakFuture = _tts.speak(sanitizedChunk);
           final speakRes =
               await Future.any<dynamic>([
                 speakFuture,
@@ -847,7 +873,7 @@ class SpeechService {
                 const Duration(seconds: 15),
                 onTimeout: () {
                   debugPrint(
-                    '[TTS-AUDIO] speak() timeout after 15s for "$chunk"',
+                    '[TTS-AUDIO] speak() timeout after 15s for "$sanitizedChunk"',
                   );
                   return 'timeout';
                 },
@@ -855,7 +881,7 @@ class SpeechService {
           debugPrint('[TTS-RESULT] res=$speakRes epoch=$myEpoch/$_speechEpoch');
         }
       } else {
-        final speakFuture = _tts.speak(chunk);
+        final speakFuture = _tts.speak(sanitizedChunk);
         final speakRes =
             await Future.any<dynamic>([
               speakFuture,
@@ -864,7 +890,7 @@ class SpeechService {
               const Duration(seconds: 15),
               onTimeout: () {
                 debugPrint(
-                  '[TTS-AUDIO] speak() timeout after 15s for "$chunk"',
+                  '[TTS-AUDIO] speak() timeout after 15s for "$sanitizedChunk"',
                 );
                 return 'timeout';
               },

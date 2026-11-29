@@ -3,14 +3,14 @@
 Sanetra runs **100% offline** for all currency recognition, OCR, flashlight, and TTS features. Network access is used **only** for optional update checks when internet connectivity is available.
 
 
-## Current release: v5.0.1
+## Current release: v5.0.2
 
-The production source declares Sanetra **v5.0.1** with Android `versionCode: 18` and package ID `com.sanetra.assistivevision`. The corresponding production flavor is configured in the Android Gradle build.
+The production source declares Sanetra **v5.0.2** with Android `versionCode: 19` and package ID `com.sanetra.assistivevision`. The corresponding production flavor is configured in the Android Gradle build.
 
-The public update manifest at `update/latest.json` is the authoritative version source for installed clients. The manifest contains the exact release asset filename (`Sanetra-v5.0.1-arm64.apk`) and the SHA-256 digest computed from those exact APK bytes (`263235DD13918F35FD692EBB4617314A986E516F7A6A0E3C0D24504EB27AD557`). A local build filename, a reported file size, or a release tag is not a substitute for verifying the uploaded asset.
+The public update manifest at `update/latest.json` is the authoritative version source for installed clients. The manifest contains the exact release asset filename (`Sanetra-v5.0.2-arm64.apk`) and the SHA-256 digest computed from those exact APK bytes (`7514858F363AA0ACBD06DFE9183E6DC2EC44634387EB52FEA43184C3C135E855`). A local build filename, a reported file size, or a release tag is not a substitute for verifying the uploaded asset.
 
 Release publication checklist:
-1. Confirm the v5.0.1 GitHub Release contains the production arm64 APK asset.
+1. Confirm the v5.0.2 GitHub Release contains the production arm64 APK asset.
 2. Download that exact asset and independently calculate its SHA-256.
 3. Verify package ID, version name, version code, architecture and signing-certificate fingerprint.
 4. Update `update/latest.json` with the exact asset filename and verified digest.
