@@ -1033,9 +1033,12 @@ class SpeechService {
     });
   }
 
+  bool _isAnnouncementActive = false;
+  bool get isSpeakingAnnouncement => _isAnnouncementActive;
+
   /// Queue a short status announcement (e.g., automatic flashlight ON/OFF)
-  /// onto the existing serialized speech queue without interrupting an
-  /// ongoing recognition utterance.
+  /// onto the existing serialized speech queue with priority so it is never
+  /// dropped by background currency or OCR frames.
   Future<void> enqueueShortAnnouncement(
     String text, {
     String language = 'en-IN',
@@ -1048,9 +1051,13 @@ class SpeechService {
     final cleaned = text.trim();
     if (cleaned.isEmpty) return;
 
-    final int myEpoch = _speechEpoch;
+    final int myEpoch = ++_speechEpoch;
+    _isSpeaking = false;
+    _completeActiveUtterance();
+
     await _enqueue(() async {
       if (myEpoch != _speechEpoch || _isSelectorOpen) return;
+      _isAnnouncementActive = true;
       try {
         final ok = await _prepareLanguage(language);
         if (myEpoch != _speechEpoch || _isSelectorOpen) return;
@@ -1070,6 +1077,7 @@ class SpeechService {
       } catch (e) {
         debugPrint('[TTS-FLASHLIGHT] enqueueShortAnnouncement error: $e');
       } finally {
+        _isAnnouncementActive = false;
         await _restoreDefaultEnglishVoice(myEpoch);
       }
     });

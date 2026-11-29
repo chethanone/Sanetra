@@ -808,6 +808,18 @@ class _CameraScreenState extends State<CameraScreen>
           _isProcessingFrame = false;
         }
       });
+
+      // CameraX resets hardware torch on ImageAnalysis session bind.
+      // Re-assert torch state so it stays physically ON in hardware!
+      if (_isTorchOn) {
+        try {
+          await controller.setFlashMode(FlashMode.off);
+          await controller.setFlashMode(FlashMode.torch);
+          debugPrint('[AUTO-FLASH] Re-asserted torch after startImageStream');
+        } catch (e) {
+          debugPrint('[AUTO-FLASH] Re-assert torch error after startImageStream: $e');
+        }
+      }
     } catch (e) {
       debugPrint('[LIVE-STREAM] Failed to start stream: $e');
       _isLiveStreamActive = false;
@@ -1012,7 +1024,8 @@ class _CameraScreenState extends State<CameraScreen>
         _isMuted ||
         _showLanguagePopup ||
         _isSpeakingOcr ||
-        _isOcrRunning) {
+        _isOcrRunning ||
+        _speechService.isSpeakingAnnouncement) {
       return;
     }
 
@@ -1375,6 +1388,12 @@ class _CameraScreenState extends State<CameraScreen>
     final controller = _cameraController;
     if (controller != null && controller.value.isInitialized) {
       try {
+        if (enabled) {
+          // Force reset CameraX internal torchEnabled cache first so enableTorch(true) is always executed
+          try {
+            await controller.setFlashMode(FlashMode.off);
+          } catch (_) {}
+        }
         await controller.setFlashMode(expectedMode);
         final confirmed = controller.value.flashMode == expectedMode;
         if (confirmed && mounted) {
@@ -1412,11 +1431,32 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       final nextOn = !_isTorchOn;
       final nextMode = nextOn ? FlashMode.torch : FlashMode.off;
+      if (nextOn) {
+        // Force reset CameraX internal torchEnabled cache first
+        try {
+          await controller.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
       await controller.setFlashMode(nextMode);
       HapticFeedback.selectionClick();
       _autoFlashlightController.setManualTorchState(nextOn);
       if (mounted) {
         setState(() => _isTorchOn = nextOn);
+      }
+      if (!_isMuted && !_showLanguagePopup) {
+        final phrase = AutoFlashlightPhrases.phraseFor(
+          enabled: nextOn,
+          languageCode: _currencyLanguage,
+        );
+        final clips = AutoFlashlightPhrases.clipsFor(
+          enabled: nextOn,
+          languageCode: _currencyLanguage,
+        );
+        await _speechService.enqueueShortAnnouncement(
+          phrase,
+          language: _currencyLanguage,
+          bisayaClips: clips,
+        );
       }
     } catch (e) {
       debugPrint('[TORCH] Error: $e');
